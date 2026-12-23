@@ -6,11 +6,13 @@ what an agent *claims* it did and what actually happened in the physical world, 
 an intent firewall, a reality witness (camera vs. claimed state), a drift sentinel,
 and a hash-chained audit log.
 
-## Current scope: Layer 1 -- Foundations
+## Current scope: Layer 1 (Foundations) + Layer 2 (Simulation)
 
-This repository currently implements **Layer 1 only**: the shared groundwork that
-later layers build on. It contains no sensing, no simulation logic, and no driver
-implementation.
+This repository currently implements **Layer 1 and Layer 2**. It still contains no
+intent firewall, no reality witness, no drift sentinel (MCUSUM), and no hash-chained
+log -- those are later layers.
+
+### Layer 1 -- Foundations
 
 - `blindspot/core/models.py` -- typed, immutable data models (`Command`,
   `RobotState`, `TrialRecord`, `Decision`/`DecisionType`).
@@ -20,12 +22,26 @@ implementation.
   (`get_rng`, `set_seed`) and idempotent logging setup (`setup_logging`).
 - `blindspot/core/robot.py` -- the abstract `Robot` driver interface (no
   implementation; a later layer provides the real AgileX PiPER X driver).
-- `blindspot/sim/` -- empty placeholder package reserved for Layer 2 (simulated
-  arm, calibration, fault injectors). Not implemented here.
 - `contracts/place_samples.yaml` -- an example task contract.
 
-See `DECISIONS.md` for a running log of design choices made while building this
-layer.
+### Layer 2 -- Simulation
+
+- `blindspot/sim/simulated_arm.py` -- `SimulatedArm(Robot)`, a concrete `Robot`
+  that tracks separate claimed/true/observed positions and consults optional
+  fault injectors.
+- `blindspot/sim/injectors.py` -- `DriftInjector` (silent true-position drift),
+  `WitnessNoiseInjector` (camera-analog Gaussian noise), `SpoofInjector`
+  (replay/stale/missing state-reporting attacks), and `generate_attack_command`
+  (a contract-violating `Command` generator; generation only, no blocking logic).
+- `blindspot/sim/trial_runner.py` -- `run_trials(n, arm)`, producing
+  `TrialRecord`s.
+- `blindspot/sim/calibration.py` + `scripts/run_calibration.py` -- a placeholder
+  one-sided CUSUM drift detector (NOT the future MCUSUM sentinel) and a
+  `(sigma_mm, rho_mm)` sweep that writes `calibration_results.csv` and fits a
+  power law to the detection-time data.
+
+See `DECISIONS.md` for a running log of design choices made while building both
+layers.
 
 ## Install
 
@@ -48,3 +64,31 @@ pytest -q
 ```sh
 ruff check .
 ```
+
+## Run the calibration experiment
+
+```sh
+python scripts/run_calibration.py
+```
+
+Sweeps `(sigma_mm, rho_mm)` over 30 conditions, writes `calibration_results.csv`,
+and prints a fitted power law `H = a * (sigma_mm / rho_mm)^b` for trials-to-detection
+under a placeholder CUSUM detector. See `DECISIONS.md` for why the fitted exponent
+is far from the spec's rough reference shape (the detector's single global
+threshold is only tuned at one sigma value) and why that's an honestly-reported
+limitation of the placeholder, not a bug.
+
+## Drift calibration targets
+
+With the default seed (42) and drift-only (`rho_mm = 0.238`, no witness noise),
+the true position vs. the claimed position diverges while the claimed/believed
+error stays exactly 0 mm:
+
+| trial | true error (mm) |
+|-------|------------------|
+| 0     | 0.00             |
+| 5     | 1.19 (crosses the 1.0 mm contract tolerance) |
+| 40    | 9.52             |
+
+Verified directly against the spec's targets ("crosses tolerance around trial 5",
+"~9.5 mm by trial 40") -- both hit cleanly with one `rho_mm` value, no fudging.

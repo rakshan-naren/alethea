@@ -127,3 +127,269 @@ with a one-line reason.
   `0 < x <= 100` bound already rejects both `inf` and `-inf`. Added
   `test_infinite_workspace_bound_rejected` and `test_infinite_tolerance_mm_rejected`
   to cover this.
+
+# Layer 2 (Simulation)
+
+A running log of ambiguous calls made while building Layer 2 (Simulation: the
+simulated arm, fault injectors, trial runner, and calibration experiment), each
+with a one-line reason.
+
+- Touched `README.md` (a Layer 1 file) to describe the new Layer 2 scope and list
+  its files -- the only Layer-1-authored file changed in this layer; no Layer 1
+  source code (`blindspot/core/*`) was modified. Justified because the README is
+  the project's scope description and would otherwise be stale/misleading about
+  what the repo contains.
+- `SimulatedArm.__init__` signature: `SimulatedArm(contract=None, drift=None,
+  witness_noise=None, spoof=None, initial_position_mm=(0,0,0))` -- matches the
+  spec's suggested signature exactly; `initial_position_mm` was added as an extra
+  optional kwarg (defaulting to the origin) purely for test convenience, with no
+  effect on default behavior.
+- Position-vs-joint-angle simplification: `RobotState.joint_angles_deg` (and the
+  other two joint tuples) use a fixed length of 3 (`N_JOINTS = 3` in
+  `simulated_arm.py`), one slot per Cartesian axis (x, y, z), directly carrying
+  the xyz position/noise values rather than doing any real forward/inverse
+  kinematics. `joint_current_a`/`joint_temp_c` are filled with constant
+  placeholder values (0.0 A / 30.0 C) since this simulation does not model motor
+  current or temperature at all -- they exist only so the `RobotState` dataclass
+  is fully populated, and they are still subject to the "missing" spoof mode
+  (nulled out like any other field) to exercise Layer 1's None-not-zero rule
+  across every field, not just position.
+- Claimed/true/observed separation and the drift integration point: chose to
+  give `DriftInjector` a persistent cumulative per-axis offset (`offset_mm`,
+  advanced by `step()`), with `SimulatedArm` re-deriving
+  `true_position_mm = claimed_position_mm + offset_mm` both on `move()` (so a
+  new commanded target starts from the already-accumulated offset) and on
+  `step()` (so pure time-stepping without any `move()` call, as in the
+  calibration experiment, still grows the true-vs-claimed gap). The alternative
+  (directly mutating true position with no separate offset concept) was
+  rejected because it would lose the offset across a `move()` call unless
+  reimplemented identically; keeping the offset in the injector is simpler to
+  reason about and to test in isolation (`test_injectors.py` tests `DriftInjector`
+  with no `SimulatedArm` involved at all).
+- Witness noise integration point: `WitnessNoiseInjector.apply(true_position_mm)`
+  is a pure function (no stored state, no mutation) that `SimulatedArm` calls
+  from `get_observed_position_mm()`. It is applied ONLY there -- never inside
+  `move()` or to `_true_position_mm`/`_claimed_position_mm` directly -- so the
+  "observed is the only channel witness noise touches" rule can't be violated by
+  construction.
+- `SpoofInjector` is a single class with a `mode: Literal["replay","stale",
+  "missing"]` field, not three separate classes -- a `SimulatedArm` only ever
+  wants one spoof slot active at a time (`spoof: SpoofInjector | None`), so three
+  separate classes would just move the "which one is active" decision from a
+  constructor argument to which-class-was-imported, with no real benefit.
+- Spoof application point: `SpoofInjector.apply(genuine_state)` is called from
+  `SimulatedArm.read_state()`, operating on the Layer-1 `RobotState` object
+  itself (not on the raw position tuples). This is what lets "missing" mode
+  reuse Layer 1's `None`/`*_valid=False` rule exactly, via the real dataclass,
+  with no new sentinel invented. The genuinely-good state is recorded into a
+  small history `deque` (`maxlen=64`) inside the injector itself (not inside
+  `SimulatedArm`) so each spoof mode's history bookkeeping is self-contained and
+  independently testable (`test_injectors.py` tests `SpoofInjector.apply()`
+  directly with hand-built `RobotState`s, no arm needed).
+- `SpoofInjector(mode="replay")` returns `history[-replay_lag]` once at least
+  `replay_lag` (default 5) genuine readings have been recorded, else the oldest
+  available genuine reading (or, on the very first call ever, the current
+  genuine reading itself, since there is no history yet to differ from it).
+  `replay_lag` is a fixed lookback distance rather than a random one -- keeps
+  the behavior simple and deterministic to test, and "an earlier genuinely-good
+  reading" doesn't require randomness to satisfy.
+- `SpoofInjector(mode="stale")` freezes on the FIRST genuine state it ever sees
+  (`_frozen_state`) and returns that exact object on every subsequent call,
+  regardless of how many trials pass or what the arm's true/observed state does
+  in the meantime -- matches "freezes and keeps returning the last reading"
+  taken literally (the last reading *as of when staleness began*, not a
+  rolling "N trials ago" window, which "stale" doesn't imply).
+- `SpoofInjector(mode="missing")` nulls out ALL three joint tuples (angles,
+  current, temp) and all three valid flags on every call, rather than only
+  some fields -- the spec's "the affected fields" is deliberately read broadly
+  here (full sensor dropout) since this simulation doesn't have a finer-grained
+  notion of "which specific field's sensor failed" to make a partial-dropout
+  choice meaningful; a real driver failure mode would likely be whole-channel
+  anyway (e.g. a camera or CAN bus dropout).
+- `TrialRecord.error_mm` definition: holds the TRUE error,
+  `distance(true_position_mm, claimed_position_mm)`, exactly as the spec's
+  checkpoints require. The "believed" error is NOT a new `TrialRecord` field
+  (that dataclass is Layer 1 and was not modified) -- it is derivable from the
+  fact that, in a pure drift-only run with no intervening `move()` calls,
+  `claimed_position_mm` is bit-identical across every trial, so the
+  claimed-vs-claimed distance is trivially and always 0. `observed_position_mm`
+  is reported as raw `true + witness noise` regardless of whether a spoof
+  injector is simultaneously active on the `read_state()` channel -- i.e. the
+  spoof injector's effect is visible via `TrialRecord.flags` (see below) and via
+  a separate, direct `read_state()` call/test, not by mutating the numeric
+  `observed_position_mm` field itself (which, being a required
+  `tuple[float,float,float]`, cannot hold `None` the way `RobotState` can).
+- `run_trials` ordering: records trial `i`'s claimed/true/observed/error/flags
+  BEFORE calling `arm.step()` for trial `i`. This makes trial 0's true error
+  exactly 0 (no drift step has happened yet) and trial `n`'s true error equal
+  `rho_mm * n` under the single-axis linear drift model -- i.e. trial index and
+  "number of drift steps applied so far" line up exactly, which is what the
+  calibration checkpoints below assume.
+- `run_trials` calls `arm.read_state()` once per trial (to drive the spoof
+  injector's bookkeeping/flag for that trial) and takes the resulting flag
+  (`arm.consume_last_flag()`) as `TrialRecord.flags` for that trial (a
+  single-element list, or empty if no spoof fired) -- a plain list rather than
+  trying to support multiple simultaneous flags per trial, since `SimulatedArm`
+  only supports one spoof injector at a time anyway.
+- Drift model: SINGLE-AXIS linear drift (`DriftInjector(axis=0)` by default,
+  i.e. x-axis only), not a 3-axis-equal model -- chosen because the spec
+  explicitly recommends it as simpler, and because it makes the calibration
+  checkpoints' arithmetic exact (`error_mm = rho_mm * trial_index`, no
+  `sqrt(3)` factor to carry through every calculation and every test).
+- `DEFAULT_RHO_MM = 0.238` (mm added per trial, single-axis). Solved to satisfy
+  both drift-calibration checkpoints from the spec simultaneously: crossing
+  `tolerance_mm=1.0` at trial 5 (`1.0/0.238 = 4.20`, i.e. trial 4's error is
+  0.952mm, still under tolerance, and trial 5's is 1.190mm, the first trial
+  over tolerance -- "around trial 5") and `error_mm` at trial 40 being
+  `0.238*40 = 9.52mm` (within the requested ~9.5mm, "+-0.5mm" is comfortably
+  satisfied). Verified numerically (not just asserted) in
+  `test_trial_runner.py::test_drift_calibration_checkpoints`, running the real
+  `DriftInjector`+`SimulatedArm`+`run_trials` stack at the project's default
+  seed (42) -- both checkpoints land cleanly with this single value; no fudging
+  of the model or the test tolerances was needed.
+- `DEFAULT_SIGMA_MM = 0.3` (mm, per-axis witness noise std dev) -- an
+  independent choice from the drift checkpoints, as instructed. Chosen (a) to
+  sit within the spec's suggested "realistic camera noise" 0.3-1.0mm range
+  (picked the low end deliberately, see (b)), and (b) because the CUSUM slack
+  `k = tolerance_mm/2 = 0.5mm` used by the calibration experiment is only a
+  sensible slack relative to the *L2 norm of 3-axis witness noise*, whose
+  in-control mean is `~1.5958 * sigma_mm` (the mean of a chi distribution with
+  3 degrees of freedom, scaled by sigma) -- not relative to a single-axis
+  Gaussian's mean of 0. At `sigma_mm=0.3`, that in-control mean is `~0.479mm`,
+  just under `k=0.5mm`, which keeps the no-drift CUSUM's expected increment
+  `err - k` slightly negative (a healthy, rare-false-alarm regime) rather than
+  runaway-positive. Verified numerically: 20000 simulated no-drift trials at
+  `sigma_mm=0.3` gave a measured mean observed error of `0.4793`, matching the
+  `1.5958*0.3 = 0.4787` prediction almost exactly.
+- CUSUM detector (`blindspot/sim/calibration.py`) is explicitly NOT the future
+  MCUSUM sentinel (Layer 7) -- it is a minimal scalar one-sided CUSUM,
+  `S_n = max(0, S_{n-1} + (err_n - k))`, alarming when `S_n > h`, used only to
+  get a rough, reproducible sense of detection-time tradeoffs for this layer's
+  own calibration experiment.
+- CUSUM input signal: the detector runs on
+  `distance(observed_position_mm, claimed_position_mm)` per trial (computed in
+  `calibration.observed_errors`), NOT on `TrialRecord.error_mm` (the TRUE
+  error). This is necessary, not just a style choice: under `rho_mm=0` (no
+  drift), the true error is exactly 0 by construction in this simulation (true
+  position never moves without drift), so a CUSUM fed `error_mm` could never
+  produce a false alarm at all, making the whole "calibrate h against a
+  false-alarm rate" exercise in section 5 of the task impossible. The
+  observed-vs-claimed signal includes witness noise and is what a real
+  reality-witness-style detector would actually have available to monitor, so
+  it is the only sensible choice of input here.
+- `DEFAULT_K = 0.5` (CUSUM slack) -- half of the place-samples contract's
+  `tolerance_mm` (1.0mm), per the spec's own suggestion, and (see
+  `DEFAULT_SIGMA_MM` above) deliberately kept just above the in-control mean of
+  the noise-only observed-error signal at the chosen default sigma.
+- `DEFAULT_H = 2.45` (CUSUM alarm threshold) -- found via a grid search over
+  candidate `h` values (`1.0` to `10.0`), run against one long (20000-trial)
+  no-drift, `sigma_mm=0.3`, `k=0.5` sequence, counting alarms-with-reset at each
+  candidate `h`. The search narrowed from a coarse pass (`h=2.0` -> 66 alarms,
+  `h=2.5` -> 38 alarms, target is 1/500 = 40 alarms over 20000 trials) to a
+  fine pass around that region; `h=2.45` gave 41 alarms (a false-alarm rate of
+  `~1/488`), the closest grid point found to the "~1 per 500 trials" target.
+  This is an estimate from one 20000-trial run, not an exact analytical
+  solution -- "close to 1/500" is what the spec asks for, not an exact match.
+- Known limitation, reported plainly rather than hidden: `DEFAULT_H` is
+  calibrated at exactly one `sigma_mm` (0.3mm). The calibration sweep
+  (`default_sweep_grid`, 5 sigmas x 6 rhos = 30 points) uses a single global
+  `h` across ALL sigma values, including `sigma_mm` values well above the
+  calibration point (0.5, 0.75, 1.0mm). At those larger sigmas, the no-drift
+  (`rho_mm=0`) rows "detect" quickly (e.g. `sigma_mm=1.0, rho_mm=0` detected in
+  2 trials) -- these are false alarms, not real drift detections, because `h`
+  was never re-tuned per sigma. This is also almost certainly why the fitted
+  power law below comes out essentially flat in `(sigma/rho)` rather than
+  matching the spec's rough expected shape -- see the fit entry below.
+- `default_sweep_grid()`: 5 sigma values (`0.1, 0.3, 0.5, 0.75, 1.0` mm) x 6 rho
+  values (`0.0, 0.05, 0.1, 0.2, 0.5, 1.0` mm/trial) = 30 conditions, satisfying
+  the spec's "at least 29, spanning small/large sigma and small/large rho"
+  requirement. `rho_mm=0.0` is included deliberately in the sweep itself (not
+  just in the separate false-alarm-rate search) so the resulting CSV directly
+  shows the no-drift baseline for every sigma, for anyone reading the CSV later.
+- `DEFAULT_TRIAL_CAP = 2000` -- large enough that every tested condition except
+  the smallest-sigma/no-drift one (`sigma_mm=0.1, rho_mm=0.0`, which never
+  alarms -- no false-alarm floor at that low a sigma) detects well within the
+  cap, small enough that the full 30-condition sweep finishes in ~1.5-2 seconds
+  end to end (measured via `scripts/run_calibration.py`).
+- "Never detected" representation in the CSV: `trials_to_detection` is set to
+  the `trial_cap` value itself, with a separate boolean `detected` column set
+  to `False`, disambiguating a genuine last-trial detection (`detected=True`,
+  `trials_to_detection=cap`) from a cap-out (`detected=False`,
+  `trials_to_detection=cap`) -- chosen over a sentinel like `-1` so the column
+  stays numerically meaningful (e.g. "at least this many trials, and more")
+  even when `detected` is `False`.
+- `fit_power_law` fits `H = a * (sigma_mm / rho_mm)^b` via
+  `numpy.polyfit(log(sigma/rho), log(trials_to_detection), 1)`, using only rows
+  where `detected` is `True` and `rho_mm > 0` (a zero-drift row has no
+  sigma/rho ratio, and an undetected row's "detection time" is a cap artifact,
+  not real data), exactly as the spec specifies.
+- Real run result (full 30-condition sweep, default seed 42, via
+  `python scripts/run_calibration.py`): 29/30 conditions detected within the
+  2000-trial cap (only `sigma_mm=0.1, rho_mm=0.0` never alarmed -- the lowest
+  noise floor, as expected). Fitted `a=3.9111`, `b=0.0074`. `a` happens to land
+  close to the spec's rough expected `a~=3.8`, but `b` is far below the
+  spec's rough expected `b~=0.59` -- reported plainly, as instructed, rather
+  than forced toward the reference numbers. The most likely cause (see the
+  known-limitation entry above) is that a single globally-fixed `h`, tuned at
+  one sigma, means several of the sweep's higher-sigma rows are dominated by
+  false alarms rather than a clean drift-vs-noise detection-time relationship,
+  which flattens out the fitted dependence on `sigma_mm`. A proper fix (sigma-
+  dependent `h`, or a true MCUSUM with a variance-normalized statistic) is out
+  of scope for this placeholder detector and belongs to the real Layer 7
+  sentinel.
+  **Regenerated after the post-review witness-noise-double-draw fix below**
+  (same seed 42, same grid/cap/`h`): still 29/30 detected, fitted
+  `a=3.9596`, `b=0.0512` -- the numbers moved slightly (expected: halving the
+  RNG draws per trial changes exactly which noise values the CUSUM sees) but
+  the shape and conclusion are unchanged: `b` is still essentially flat, for
+  the same single-global-`h` reason documented above, not a new bug. Current
+  `calibration_results.csv` reflects this regenerated run, not the original
+  one.
+- Tests do not depend on running `scripts/run_calibration.py`'s full sweep;
+  `test_calibration.py` exercises `calibration.py`'s functions directly with a
+  tiny 4-condition grid and a 100-trial cap (runs in well under a second), per
+  the spec's explicit instruction.
+
+## Post-Layer-2-review fixes
+
+- **Medium fix: witness noise was drawn TWICE per trial.** `SimulatedArm.read_state()`
+  called `get_observed_position_mm()` to build the genuine `RobotState`, and
+  `trial_runner.run_trials()` independently called `arm.get_observed_position_mm()`
+  again a few lines later to populate `TrialRecord.observed_position_mm` --
+  each call draws a fresh `WitnessNoiseInjector` sample from the shared RNG, so
+  these were two different noisy readings of the same trial, not one (see
+  REVIEW_layer2.md). Fixed by caching the result of `get_observed_position_mm()`
+  on the arm (`_cached_observed_position_mm`) and adding
+  `get_last_observed_position_mm()`, which returns that cached value instead of
+  drawing again. `run_trials()` now calls `get_last_observed_position_mm()`
+  instead of `get_observed_position_mm()` to build `TrialRecord`, so
+  `read_state()`'s reading and the logged `observed_position_mm` for a given
+  trial are now guaranteed to be the exact same draw. `get_observed_position_mm()`
+  itself is unchanged -- it still draws fresh noise on every call, which is
+  relied on by existing tests (`test_observed_position_reflects_witness_noise`,
+  `test_witness_noise_never_applied_to_claimed`) that call it directly, in a
+  loop, expecting independent draws. This also halves RNG consumption per
+  trial whenever witness noise is enabled, which changes the exact numbers in
+  `calibration_results.csv` on regeneration (expected and fine -- the sweep's
+  self-consistency, which never cross-referenced `read_state()`'s copy, was
+  never affected by the bug in the first place). Added a regression test,
+  `test_read_state_observed_matches_trial_record_for_same_trial` in
+  `tests/test_trial_runner.py`, which spies on every `read_state()` call made
+  during a real `run_trials()` run and asserts each one matches the
+  corresponding `TrialRecord.observed_position_mm` -- verified to fail before
+  this fix and pass after.
+- **Low fix: `scripts/run_calibration.py` now prints the false-alarm-dominance
+  caveat inline**, not just in DECISIONS.md -- it names the single sigma_mm
+  the global CUSUM `h` was actually calibrated at (via the new
+  `calibration.DEFAULT_SIGMA_MM_FOR_H` constant) and lists which sweep sigmas
+  reuse that same untuned `h`, right under the fitted power-law line.
+- **Low finding left as a known limitation, not fixed**: re-tuning the global
+  CUSUM `h` per sigma (rather than reusing one value calibrated only at
+  `sigma_mm=0.3`) is more involved -- it would mean either a separate grid
+  search per sweep sigma or switching to a variance-normalized statistic, both
+  of which are real design changes to the placeholder detector rather than a
+  one-line fix. The review already treats this as an accepted design nit for
+  this layer's minimal CUSUM (not a bug), explicitly deferring the real fix to
+  the future Layer 7 MCUSUM sentinel -- left alone here, consistent with the
+  existing "Known limitation, reported plainly rather than hidden" entry
+  above.

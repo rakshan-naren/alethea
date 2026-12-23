@@ -1,0 +1,20 @@
+# Deliberately broken contract for tests. Violates at least two rules:
+#  - workspace_mm.x has min >= max (150 >= 150)
+#  - max_speed_pct is out of the allowed (0, 100] range (150)
+task: broken-task
+
+workspace_mm:
+  x: [150, 150]
+  y: [-200, 200]
+  z: [20, 300]
+
+max_speed_pct: 150
+
+allowed_targets:
+  - tray_A1
+
+trials: 10
+tolerance_mm: 1.0
+
+on_block: halt_and_notify
+on_alarm: pause_and_recheck

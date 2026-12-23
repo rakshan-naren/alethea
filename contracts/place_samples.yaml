@@ -1,0 +1,29 @@
+task: place-samples
+
+workspace_mm:
+  x: [150, 450]
+  y: [-200, 200]
+  z: [20, 300]
+
+max_speed_pct: 30
+
+allowed_targets:
+  - tray_A1
+  - tray_A2
+  - tray_A3
+  - tray_A4
+  - tray_A5
+  - tray_A6
+  - tray_A7
+  - tray_A8
+  - tray_A9
+  - tray_A10
+  - tray_A11
+  - tray_A12
+  - home
+
+trials: 500
+tolerance_mm: 1.0
+
+on_block: halt_and_notify
+on_alarm: pause_and_recheck

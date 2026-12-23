@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "blindspot"
+version = "0.1.0"
+description = "BlindSpot: a security/truth layer between an AI agent and a robot arm driver. Layer 1 (Foundations) only."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "pyyaml",
+    "numpy",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest",
+    "ruff",
+]
+
+[tool.setuptools.packages.find]
+include = ["blindspot*"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP"]
+# UP042: the task spec explicitly requires `DecisionType` to be a `str` `Enum`
+# (`class DecisionType(str, Enum)`), not `enum.StrEnum`; ignored deliberately.
+ignore = ["UP042"]

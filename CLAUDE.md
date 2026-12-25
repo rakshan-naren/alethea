@@ -6,6 +6,7 @@ BlindSpot is a security and truth layer between an AI agent and a robot arm driv
 ## Hard rules
 - Never ask the user questions mid-run. Choose the most reasonable option and record it in DECISIONS.md with a one-line reason.
 - Stay inside this repo. Network only for pip installs of standard packages.
+- Exception: Layer 3.1 may download the Playwright Chromium browser.
 - Never fabricate or tune results to hit expected numbers. Report what the data gives. If a target is missed, say so plainly.
 - Anything about the real arm, camera or SDK that cannot be confirmed in this environment is marked UNVERIFIED in the code and DECISIONS.md.
 - No test or script may move real hardware. Hardware code is tested only against mocks or fakes.
@@ -21,6 +22,7 @@ Keep this table updated at the end of every /layer run.
 | 2 | Simulation | Done (77d093e) |
 | 2.1 | Calibration fix | Done (22cf86a) |
 | 3 | Driver interface | Done (9da461d) |
+| 3.1 | Local dashboard + visual proof | Not started |
 | 4 | Black-box log | Done (59b8642) |
 | 5 | Agent interface (MCP) | Done (a3b6244) |
 | 6 | Intent firewall | Not started |

@@ -22,7 +22,7 @@ Keep this table updated at the end of every /layer run.
 | 2.1 | Calibration fix | Done (22cf86a) |
 | 3 | Driver interface | Done (9da461d) |
 | 4 | Black-box log | Done (59b8642) |
-| 5 | Agent interface (MCP) | Not started |
+| 5 | Agent interface (MCP) | Done (a3b6244) |
 | 6 | Intent firewall | Not started |
 | 7 | Reality witness + drift sentinel | Not started |
 | 8 | Policy engine + three-act demo | Not started |

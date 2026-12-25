@@ -20,7 +20,7 @@ Keep this table updated at the end of every /layer run.
 | 1 | Foundations | Done (ba9b1bb) |
 | 2 | Simulation | Done (77d093e) |
 | 2.1 | Calibration fix | Done (22cf86a) |
-| 3 | Driver interface | Not started |
+| 3 | Driver interface | Done (9da461d) |
 | 4 | Black-box log | Not started |
 | 5 | Agent interface (MCP) | Not started |
 | 6 | Intent firewall | Not started |

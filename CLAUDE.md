@@ -25,7 +25,7 @@ Keep this table updated at the end of every /layer run.
 | 3.1 | Local dashboard + visual proof | Done (6ccd08a) |
 | 4 | Black-box log | Done (59b8642) |
 | 5 | Agent interface (MCP) | Done (a3b6244) |
-| 6 | Intent firewall | Not started |
+| 6 | Intent firewall | Done (a73c116) |
 | 7 | Reality witness + drift sentinel | Not started |
 | 8 | Policy engine + three-act demo | Not started |
 | 9 | Metrics and evidence | Not started |

@@ -22,7 +22,7 @@ Keep this table updated at the end of every /layer run.
 | 2 | Simulation | Done (77d093e) |
 | 2.1 | Calibration fix | Done (22cf86a) |
 | 3 | Driver interface | Done (9da461d) |
-| 3.1 | Local dashboard + visual proof | Not started |
+| 3.1 | Local dashboard + visual proof | Done (6ccd08a) |
 | 4 | Black-box log | Done (59b8642) |
 | 5 | Agent interface (MCP) | Done (a3b6244) |
 | 6 | Intent firewall | Not started |

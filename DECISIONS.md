@@ -250,7 +250,10 @@ with a one-line reason.
 - `DEFAULT_SIGMA_MM = 0.3` (mm, per-axis witness noise std dev) -- an
   independent choice from the drift checkpoints, as instructed. Chosen (a) to
   sit within the spec's suggested "realistic camera noise" 0.3-1.0mm range
-  (picked the low end deliberately, see (b)), and (b) because the CUSUM slack
+  (picked the low end deliberately, see (b)), and (b) **[Superseded by
+  "Calibration fix: per-sigma CUSUM thresholds" below.]** (reason (b) only: the
+  CUSUM's k is now calibrated per sigma, so sigma=0.3 is no longer tied to a
+  fixed k; reason (a) and the value 0.3 still stand) because the CUSUM slack
   `k = tolerance_mm/2 = 0.5mm` used by the calibration experiment is only a
   sensible slack relative to the *L2 norm of 3-axis witness noise*, whose
   in-control mean is `~1.5958 * sigma_mm` (the mean of a chi distribution with
@@ -277,11 +280,11 @@ with a one-line reason.
   observed-vs-claimed signal includes witness noise and is what a real
   reality-witness-style detector would actually have available to monitor, so
   it is the only sensible choice of input here.
-- `DEFAULT_K = 0.5` (CUSUM slack) -- half of the place-samples contract's
+- **[Superseded by "Calibration fix: per-sigma CUSUM thresholds" below.]** `DEFAULT_K = 0.5` (CUSUM slack) -- half of the place-samples contract's
   `tolerance_mm` (1.0mm), per the spec's own suggestion, and (see
   `DEFAULT_SIGMA_MM` above) deliberately kept just above the in-control mean of
   the noise-only observed-error signal at the chosen default sigma.
-- `DEFAULT_H = 2.45` (CUSUM alarm threshold) -- found via a grid search over
+- **[Superseded by "Calibration fix: per-sigma CUSUM thresholds" below.]** `DEFAULT_H = 2.45` (CUSUM alarm threshold) -- found via a grid search over
   candidate `h` values (`1.0` to `10.0`), run against one long (20000-trial)
   no-drift, `sigma_mm=0.3`, `k=0.5` sequence, counting alarms-with-reset at each
   candidate `h`. The search narrowed from a coarse pass (`h=2.0` -> 66 alarms,
@@ -290,7 +293,7 @@ with a one-line reason.
   `~1/488`), the closest grid point found to the "~1 per 500 trials" target.
   This is an estimate from one 20000-trial run, not an exact analytical
   solution -- "close to 1/500" is what the spec asks for, not an exact match.
-- Known limitation, reported plainly rather than hidden: `DEFAULT_H` is
+- **[Superseded by "Calibration fix: per-sigma CUSUM thresholds" below.]** Known limitation, reported plainly rather than hidden: `DEFAULT_H` is
   calibrated at exactly one `sigma_mm` (0.3mm). The calibration sweep
   (`default_sweep_grid`, 5 sigmas x 6 rhos = 30 points) uses a single global
   `h` across ALL sigma values, including `sigma_mm` values well above the
@@ -300,13 +303,13 @@ with a one-line reason.
   was never re-tuned per sigma. This is also almost certainly why the fitted
   power law below comes out essentially flat in `(sigma/rho)` rather than
   matching the spec's rough expected shape -- see the fit entry below.
-- `default_sweep_grid()`: 5 sigma values (`0.1, 0.3, 0.5, 0.75, 1.0` mm) x 6 rho
+- **[Superseded by "Calibration fix: per-sigma CUSUM thresholds" below.]** `default_sweep_grid()`: 5 sigma values (`0.1, 0.3, 0.5, 0.75, 1.0` mm) x 6 rho
   values (`0.0, 0.05, 0.1, 0.2, 0.5, 1.0` mm/trial) = 30 conditions, satisfying
   the spec's "at least 29, spanning small/large sigma and small/large rho"
   requirement. `rho_mm=0.0` is included deliberately in the sweep itself (not
   just in the separate false-alarm-rate search) so the resulting CSV directly
   shows the no-drift baseline for every sigma, for anyone reading the CSV later.
-- `DEFAULT_TRIAL_CAP = 2000` -- large enough that every tested condition except
+- **[Superseded by "Calibration fix: per-sigma CUSUM thresholds" below.]** `DEFAULT_TRIAL_CAP = 2000` -- large enough that every tested condition except
   the smallest-sigma/no-drift one (`sigma_mm=0.1, rho_mm=0.0`, which never
   alarms -- no false-alarm floor at that low a sigma) detects well within the
   cap, small enough that the full 30-condition sweep finishes in ~1.5-2 seconds
@@ -318,12 +321,12 @@ with a one-line reason.
   `trials_to_detection=cap`) -- chosen over a sentinel like `-1` so the column
   stays numerically meaningful (e.g. "at least this many trials, and more")
   even when `detected` is `False`.
-- `fit_power_law` fits `H = a * (sigma_mm / rho_mm)^b` via
+- **[Superseded by "Calibration fix: per-sigma CUSUM thresholds" below.]** `fit_power_law` fits `H = a * (sigma_mm / rho_mm)^b` via
   `numpy.polyfit(log(sigma/rho), log(trials_to_detection), 1)`, using only rows
   where `detected` is `True` and `rho_mm > 0` (a zero-drift row has no
   sigma/rho ratio, and an undetected row's "detection time" is a cap artifact,
   not real data), exactly as the spec specifies.
-- Real run result (full 30-condition sweep, default seed 42, via
+- **[Superseded by "Calibration fix: per-sigma CUSUM thresholds" below.]** Real run result (full 30-condition sweep, default seed 42, via
   `python scripts/run_calibration.py`): 29/30 conditions detected within the
   2000-trial cap (only `sigma_mm=0.1, rho_mm=0.0` never alarmed -- the lowest
   noise floor, as expected). Fitted `a=3.9111`, `b=0.0074`. `a` happens to land
@@ -378,12 +381,12 @@ with a one-line reason.
   during a real `run_trials()` run and asserts each one matches the
   corresponding `TrialRecord.observed_position_mm` -- verified to fail before
   this fix and pass after.
-- **Low fix: `scripts/run_calibration.py` now prints the false-alarm-dominance
+- **[Superseded by "Calibration fix: per-sigma CUSUM thresholds" below.]** **Low fix: `scripts/run_calibration.py` now prints the false-alarm-dominance
   caveat inline**, not just in DECISIONS.md -- it names the single sigma_mm
   the global CUSUM `h` was actually calibrated at (via the new
   `calibration.DEFAULT_SIGMA_MM_FOR_H` constant) and lists which sweep sigmas
   reuse that same untuned `h`, right under the fitted power-law line.
-- **Low finding left as a known limitation, not fixed**: re-tuning the global
+- **[Superseded by "Calibration fix: per-sigma CUSUM thresholds" below.]** **Low finding left as a known limitation, not fixed**: re-tuning the global
   CUSUM `h` per sigma (rather than reusing one value calibrated only at
   `sigma_mm=0.3`) is more involved -- it would mean either a separate grid
   search per sweep sigma or switching to a variance-normalized statistic, both
@@ -393,3 +396,132 @@ with a one-line reason.
   the future Layer 7 MCUSUM sentinel -- left alone here, consistent with the
   existing "Known limitation, reported plainly rather than hidden" entry
   above.
+
+## Calibration fix: per-sigma CUSUM thresholds
+
+Requested after Layer 2: no global threshold; calibrate `k` and `h` separately
+for every sigma on no-drift runs at that sigma, targeting ~1 false alarm / 500
+trials; re-run and refit; report a, b, R^2 and the false-alarm count honestly.
+
+- Removed `DEFAULT_K`, `DEFAULT_H`, `DEFAULT_SIGMA_MM_FOR_H`. `k` and `h` are now
+  required arguments of `cusum_first_alarm`/`cusum_alarm_count`, so no caller can
+  fall back to a global value by accident.
+- `k` per sigma = `mu0 + 0.5 * sd0`, where `mu0`/`sd0` are the sample mean/sd of
+  the observed-error signal on that sigma's no-drift calibration run. This is the
+  textbook CUSUM reference value for a one-standard-deviation mean shift. The old
+  `k = tolerance_mm / 2` only made sense at one sigma: at sigma=1.0 the in-control
+  mean (~1.6 mm) is far above 0.5 mm, so the CUSUM grew without bound.
+- `h` per sigma: bisection (60 steps) for the smallest `h` giving at most
+  `round(n * 1/500)` alarms (reset after each alarm) on that same calibration run.
+  50 000 calibration trials per sigma, so ~100 alarms are expected.
+- Every threshold is then checked on a separate held-out no-drift run of the same
+  length, because the in-sample rate hits the target by construction. Results go
+  to `calibration_thresholds.csv`. Seed 42 run:
+
+  | sigma | k_mm | h_mm | in-sample | held-out |
+  |---|---|---|---|---|
+  | 0.1 | 0.1936 | 0.3281 | 100 (1/500) | 108 (1/463) |
+  | 0.3 | 0.5797 | 0.9695 | 100 (1/500) | 105 (1/476) |
+  | 0.5 | 0.9659 | 1.7081 | 100 (1/500) | 79 (1/633) |
+  | 0.75 | 1.4573 | 2.5438 | 100 (1/500) | 91 (1/549) |
+  | 1.0 | 1.9368 | 3.2781 | 100 (1/500) | 102 (1/490) |
+
+  All held-out counts are within about 2 Poisson standard deviations (sd ~10) of 100.
+- False-alarm attribution: each condition runs twice from one derived seed, once
+  with drift and once without (a "twin"). `DriftInjector` draws no randomness, so
+  both runs see bit-identical witness noise (tested). An alarm counts as a false
+  alarm if the twin alarms at or before the same trial; on rho=0 rows every alarm
+  is a false alarm. Limitation: this catches alarms that would have happened
+  anyway, not a noise excursion that a small drift merely tips over `h` (e.g.
+  sigma=1.0, rho=0.02 alarms at trial 15 while its twin first alarms at 316).
+  Those count as true detections.
+- Per-condition streams come from `child_rng`, which draws a seed from the shared
+  generator and builds a `Config(seed=...)` generator. Everything stays
+  determined by the one global seed, and conditions don't share noise.
+- Bug fixed along the way: `trials_to_detection` returned the 0-based alarm
+  index, so an alarm on the first trial reported H=0 and `fit_power_law`
+  silently dropped it (log 0). It now returns trials consumed (index + 1).
+- Grid widened to 5 sigmas (0.1, 0.3, 0.5, 0.75, 1.0) x 7 rhos (0, 0.02, 0.05,
+  0.1, 0.2, 0.5, 1.0) = 35 conditions: 30 with drift (the fit needs >=29 that
+  actually have an H) plus one rho=0 control per sigma. sigma/rho spans 0.1 to 50.
+  Cap stays at 2000 trials; the full script takes roughly 12-30 s depending on the machine.
+- Sweep result (seed 42): of the 30 drift rows, 28 are true detections, 2 are
+  false alarms (sigma=0.3/rho=0.05 and sigma=0.5/rho=0.05), and 0 never alarmed.
+  All 5 rho=0 controls ended in a false alarm within 2000 trials, which is
+  expected at 1/500 (P(no alarm in 2000 trials) is about e^-4). Total: 7/35 rows
+  ended in a false alarm.
+- Fit, true detections only (n=28): **a = 5.4029, b = 0.4790, R^2 = 0.8815**.
+  Including the 2 drift false alarms (n=30): a = 5.4399, b = 0.4843, R^2 = 0.8843.
+  These seed-42 numbers are the headline result. Seed 42 was not chosen for its
+  result: it is the project-wide default seed (`DEFAULT_SEED`), fixed in Layer 1
+  before any calibration existed.
+- Seed spread (`python scripts/run_calibration.py --seed-spread 20`): the same
+  pipeline (same grid, cap, calibration size, draw order; held-out check skipped
+  but its streams still drawn, so the seed-42 row reproduces the headline exactly)
+  rerun at the fixed sequence of seeds 42..61. Per-seed rows are in
+  `calibration_seed_spread.csv`. Over the 20 seeds, true detections only:
+  - a: min 5.032, median 5.352, mean 5.307, max 5.624
+  - b: min 0.471, median 0.570, mean 0.561, max 0.600
+  - R^2: 0.882 to 0.963 (median 0.946); n = 28 to 30 fitted points
+  - drift false alarms per seed: 0 to 2 (median 1); no drift row ever went undetected.
+  Seed 42 is at the low end: it has the lowest R^2 and the second-lowest b. Only
+  seed 59 (b = 0.471) is lower. The other 18 seeds give b between 0.538 and 0.600.
+- Compared with the spec's rough a~3.8, b~0.59: b is now clearly non-flat (it was
+  0.05 under the global threshold). The seed-42 b = 0.479 is below 0.59, but
+  across seeds the median b is 0.570 (mean 0.561) and seed 42 is a low draw. b is
+  close to but somewhat below 0.59: 17 of 20 seeds give b < 0.59, and 0.59 is about
+  3.9 standard errors above the cross-seed mean. a is consistently higher
+  than 3.8 at every seed (5.0 to 5.6). Nothing was tuned toward the reference
+  values. `K_SD_MULTIPLIER`, the target rate, the grid, the cap, the calibration
+  trial count and the seed were fixed before the run and not changed afterwards.
+- Why R^2 is not higher: each condition is a single run, so H carries
+  run-to-run noise (rows with the same sigma/rho at different scales, e.g.
+  ratio 5.0 -> H = 10, 16, 8, should agree in distribution because the
+  standardized detector is scale-invariant, yet scatter by ~2x). H is also an
+  integer, so H = 2..5 at low ratios is coarse. Averaging several replicates per
+  condition would tighten the fit; not done here, to keep the sweep as specified.
+- `fit_power_law` now returns `PowerLawFit(a, b, r_squared, n_points)`. R^2 is
+  computed on the log-log regression, and false-alarm rows are excluded unless
+  `include_false_alarms=True`.
+- CSV columns: `sigma_mm, rho_mm, k_mm, h_mm, trials_to_detection, detected,
+  false_alarm, twin_alarm_trial` (blank when the twin never alarmed).
+- New test `test_false_alarm_rate_holds_at_two_different_sigmas`: calibrates at
+  sigma=0.1 and sigma=1.0 (20 000 trials each) and checks the rate on independent
+  held-out data lies in [1/1000, 1/250] at both. It also checks that k and h scale
+  with sigma, and that the old global k=0.5/h=2.45 gives more than 1/50 at sigma=1.0.
+  (Bounds since revised to [13, 67] alarms; see post-review fixes below.)
+- Known trap, left as is: `write_csv` stores booleans as `True`/`False` text, so
+  if the CSV is read back with `csv.DictReader`, `"False"` is a truthy string and
+  `fit_power_law`/`row.get("false_alarm")` would treat it as true. No caller reads
+  the CSV back today (every fit uses in-memory rows). A future reader must convert
+  the columns first.
+
+### Post-review fixes (calibration change)
+
+From `REVIEW_calibration.md`:
+
+- M1: the result was a single-seed claim. Added `run_pipeline(seed, ...)` to
+  `calibration.py` (calibrate, optional held-out check, sweep) and used it for
+  both the headline run and a new `--seed-spread N` flag in
+  `scripts/run_calibration.py`. The flag reruns seeds 42..42+N-1, prints per-seed
+  a, b, R^2, n and drift false alarms plus min/median/mean/max, and writes
+  `calibration_seed_spread.csv`. It never writes the two headline CSVs, which are
+  byte-identical to before (sha256 checked). The 20-seed results are above. The
+  old "lower than 0.59" sentence was replaced. New test
+  `test_run_pipeline_sweep_is_independent_of_holdout_check`.
+- L1: the two-sigma test now checks the held-out alarm count in [13, 67] of
+  20 000 trials (40 +/- 3 * 9.1). The sd of 9.1 counts both Poisson noise and the
+  error in estimating h, not Poisson noise alone. The old-global-threshold
+  assertion is kept.
+- L2: `test_trials_to_detection_counts_trials_not_indices` uses k=0, h=0, so the
+  first trial alarms, and it asserts exactly 1. The old 0-based code gave 0.
+- L3: `test_cusum_alarm_count_resets_after_each_alarm` asserts exact counts
+  (k=0, h=5: three 3.0s give 1 alarm, four give 2). Without the reset these would
+  be 2 and 3.
+- L4: the `DEFAULT_SIGMA_MM` reasoning that depended on k=0.5 is marked
+  superseded, and the `injectors.py` comment no longer relies on it. The value 0.3
+  is unchanged.
+- L5: `calibrate_threshold` raises `ValueError` when `n_trials * target_rate < 1`
+  instead of silently calibrating to 1 alarm. Tested. The sigma check still runs
+  first.
+- L6: left as is; documented above.

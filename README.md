@@ -71,12 +71,15 @@ ruff check .
 python scripts/run_calibration.py
 ```
 
-Sweeps `(sigma_mm, rho_mm)` over 30 conditions, writes `calibration_results.csv`,
-and prints a fitted power law `H = a * (sigma_mm / rho_mm)^b` for trials-to-detection
-under a placeholder CUSUM detector. See `DECISIONS.md` for why the fitted exponent
-is far from the spec's rough reference shape (the detector's single global
-threshold is only tuned at one sigma value) and why that's an honestly-reported
-limitation of the placeholder, not a bug.
+Calibrates the placeholder CUSUM's slack `k` and threshold `h` separately for
+each sigma_mm on no-drift runs (~1 false alarm / 500 trials, checked on held-out
+data), then sweeps 35 `(sigma_mm, rho_mm)` conditions (30 with drift plus a
+rho=0 control per sigma). It writes `calibration_results.csv` and
+`calibration_thresholds.csv` and prints the fit `H = a * (sigma_mm / rho_mm)^b`
+with R^2, plus how many rows ended in a false alarm. Seed 42 gives a=5.40,
+b=0.479, R^2=0.88 over 28 true detections. `--seed-spread 20` reruns seeds 42..61
+(a few minutes) and gives a = 5.03 to 5.62 and b = 0.47 to 0.60 (median 0.57), so
+seed 42's b is a low draw and b sits somewhat below the spec's rough 0.59. Details are in `DECISIONS.md`.
 
 ## Drift calibration targets
 

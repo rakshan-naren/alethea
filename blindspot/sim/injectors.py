@@ -40,11 +40,10 @@ from blindspot.core.models import Command, RobotState
 DEFAULT_RHO_MM = 0.238
 
 # Default witness-noise sigma (mm per axis). Independent of the drift
-# checkpoints above; chosen to (a) sit in the "realistic camera noise"
-# 0.3-1.0mm range and (b) keep the CUSUM slack k = tolerance_mm/2 = 0.5mm
-# sensible relative to the in-control mean of the noise-only L2 observed
-# error (~1.6 * sigma for 3 iid Normal(0, sigma) axes) -- see
-# blindspot/sim/calibration.py and DECISIONS.md.
+# checkpoints above; chosen to sit at the low end of the "realistic camera
+# noise" 0.3-1.0mm range. The calibration CUSUM no longer depends on it: its
+# k and h are calibrated per sigma (see blindspot/sim/calibration.py and
+# DECISIONS.md).
 DEFAULT_SIGMA_MM = 0.3
 
 

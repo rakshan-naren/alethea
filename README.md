@@ -77,6 +77,31 @@ command is sent, which does not mean the arm has arrived.
 **Warning:** the arm may drop when motor power is cut (`disable()` or power-off) and may
 sink after `stop()`. Call `rest()` first, or support the arm.
 
+### Layer 3.1 -- Driver dashboard and visual proof
+
+A local web page that shows the Layer 3 drivers at work: the loaded contract, live readings,
+accepted and refused commands, injected faults, and the Layer 3 test results.
+
+```sh
+python -m blindspot.dashboard   # then open the address it prints; --port and --contract are optional
+```
+
+It listens on 127.0.0.1 only and needs a full checkout, since it uses the tests' fake SDK. It has a
+simulator and a PiPER driver on that **mocked SDK**. It cannot reach a real arm.
+
+To make the screenshots in `proof/layer3/` again, each taken only after its assertions passed:
+
+```sh
+pip install -e ".[proof]"        # includes piper_sdk, which some of the tests it runs need
+python -m playwright install chromium
+python scripts/visual_proof.py   # about 25 s; exit code 0 only if every assertion held
+```
+
+`proof/layer3/PROOF.md` lists every screenshot with its assertions. It is about software only: **no
+real arm was used**, and a mocked PiPER does not show how a real one behaves. Each run first
+removes the files of the earlier one, so after a failure of any kind, including a missing browser,
+no old proof is left. If one of those files is open in another program, the run says so and fails.
+
 ### Layer 4 -- Black-box log
 
 `blindspot/log/` is an append-only log in which each entry holds the hash of the one

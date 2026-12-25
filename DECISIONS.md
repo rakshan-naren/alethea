@@ -900,3 +900,57 @@ fixes (for example 2.41 to 3.25 ms for the gateway on the SSD). With one run eac
 
 - The simulator has no gripper state, so a gripper call answered "sent" shows only that the driver
   accepted it, not that anything opened or closed. Found by the independent verifier.
+
+## Layer 3.1: Driver dashboard and visual proof
+
+### Decisions
+
+- **Standard library server, HTML made on the server, no JavaScript:** no new runtime dependency and nothing
+  loaded from the internet.
+- **127.0.0.1 is a constant with no option to change it,** because the buttons command a robot driver. Any web
+  page in the user's browser can still reach localhost, so a wrong `Host` or a cross-site POST is refused.
+- **The mocked PiPER is `tests/fake_piper.py`, loaded by path,** so the page shows the same mock the Layer 3
+  tests use. The dashboard therefore needs a checkout. The fake gets a real-time clock, so timestamps are live.
+- **No way to hardware:** `connect()` is only ever called with the fake SDK. The "no hardware" button calls only
+  `make_robot("piper")`, which looks for the interface and never opens it. If it does not fail, the page says so.
+- **The unknown target is sent through the Layer 5 gateway,** because Layer 3 drivers check only physical limits.
+  What comes back is a `ToolResult`, not a `Decision`, and the page says so and names Layer 5.
+- **ACCEPTED/REFUSED is worked out from the returned object,** never from the button, so a surprise shows as one.
+- **The four commands are built from the contract** (past its x limit, 10 points above the cap in force), so
+  they fit any contract. Both arms start in the middle of the workspace, because moves from outside it are
+  limited to 10% speed.
+- **Fault injection has its own simulator,** so faults do not disturb the console. It starts at the first target,
+  so the drift chart is not dwarfed by a first move.
+- **Switching replay, stale or missing on puts a new `SpoofInjector` in the arm's one spoof slot,** so a second
+  stale run does not freeze on a reading from the first. Drift already built up is kept.
+- **Test counts come from pytest's JUnit XML.** A crash, timeout or missing report is "DID NOT COMPLETE". All
+  tests skipped is not a pass. `PYTEST_*` variables are dropped, since they could leave tests out unseen.
+- **The proof script gets its expected values elsewhere than from the page:** the contract file, the source of the
+  mock, and its own Layer 2/3 simulator given the same faults and moves. The chart is checked on its drawn points
+  and lines. The number of tests is compared with a separate `pytest --collect-only`
+  of a file list written in the script itself.
+- **Every proof run first removes the earlier proof,** also when Playwright or Chromium turns out to be missing,
+  so one rule covers every failure. The old files are in git. Only PROOF.md with the script's marker and the PNG
+  files it lists are deleted. PROOF.md is first overwritten with "No valid proof", because Windows lets a file
+  that another program has open be changed more often than deleted.
+- **After an answer the server reads and drops up to 1 MB of unread input, for at most 2 s, before it closes.**
+  Closing at once makes Windows reset the connection, and the client can lose the answer. This covers every
+  refusal in one place. A body has 10 s to arrive, and one shorter than its Content-Length gets 400.
+- **The console's simulator clock stands still, and the page says so.** Stepping it on each command would change
+  what the driver does for the sake of the display.
+- **The `proof` extra includes the `piper` extra,** because the Layer 3 tests on the virtual bus need the real SDK
+  package. Without it that part does not complete and the proof fails.
+
+### Limits
+
+- The mock's readings are fixed test values and it does not simulate motion, so an accepted move changes nothing
+  in the reported position.
+- UNVERIFIED on hardware: everything the PiPER pages show, including which joints lack a current sensor (P7).
+- The proof was made on Windows, where `make_robot("piper")` fails because the driver needs Linux. The message for
+  a missing adapter on Linux is covered by a Layer 3 test, not by a screenshot.
+- The proof script checks values, not every fixed label: swapped table heads or chart legend text would not fail
+  it. The labels were checked by eye in the screenshots. Found in review round 2.
+- If the proof script is killed outright (not with Ctrl+C), the dashboard it started keeps running until it is
+  stopped by hand. It holds only the simulator and the mock, on 127.0.0.1.
+- "CONNECTED" and "ENABLED" on the Overview page are the driver's own record, not a live measurement. With the
+  mock's motor power cut the page still said ENABLED, and the driver refused the next move. Found by the verifier.

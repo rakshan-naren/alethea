@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "blindspot"
 version = "0.1.0"
-description = "BlindSpot: a security/truth layer between an AI agent and a robot arm driver. Layers 1-5: foundations, simulation, robot drivers, black-box log, agent interface. Layer 3.1: driver dashboard."
+description = "BlindSpot: a security/truth layer between an AI agent and a robot arm driver. Layers 1-6: foundations, simulation, robot drivers, black-box log, agent interface, intent firewall. Layer 3.1: driver dashboard."
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [

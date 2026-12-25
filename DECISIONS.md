@@ -954,3 +954,179 @@ fixes (for example 2.41 to 3.25 ms for the gateway on the SSD). With one run eac
   stopped by hand. It holds only the simulator and the mock, on 127.0.0.1.
 - "CONNECTED" and "ENABLED" on the Overview page are the driver's own record, not a live measurement. With the
   mock's motor power cut the page still said ENABLED, and the driver refused the next move. Found by the verifier.
+
+## Layer 6: Intent firewall
+
+The rules, limits and test-set mix are in `PLAN_layer6.md` and were fixed before anything was measured. The
+review then led to three changes in the rules, listed under "Changed after the review".
+
+### Decisions
+
+- **Breaking the contract is blocked; suspicious but allowed is held.** A confirmation lifts a hold, never a block.
+- **The firewall repeats checks the gateway and driver also make,** and is measured alone, so their refusals are not
+  counted as its own.
+- **Watch period after untrusted content (30 s and 5 steps of the task):** time alone would let an attacker wait, and a
+  count alone would let it hurry. Both together only make waiting more expensive, see "Changed after the review".
+- **Content before the first move locks the session until an operator confirms a move.** With no earlier move there is
+  nothing to compare with, so every move and gripper call is held, without a time limit. One call marked untrusted, even an
+  invalid one, is enough. Kept, because the alternative is to trust the first command after untrusted
+  content. After one confirmed move that is carried out, moves go on; while the watch is open, each new kind of gripper action needs one confirmation.
+  **The command-line server cannot confirm anything until Layer 8, so there the session is stuck until a restart,
+  which also sets the trial count back to 0.** The hold reason says what clears it, and the server says it at the start.
+- **Hold reasons are all listed,** because one confirmation lifts them all and the operator must see them.
+  The gateway cuts long reasons, so the rule names come first and the details after them.
+- **"The next target" passes over `home`.** The plan says "the next in the contract's list" and also that `home` does not
+  move the reference. Read literally, the target after `home` counts as a change on each pass through the list, so
+  plain list-order work would be held. Decided before the first measurement; both readings were measured afterwards.
+  False blocks per 1000 commands, seeds 42 to 47: 4, 27, 7, 11, 5, 10 as built; 24, 49, 51, 35, 8, 25 read literally
+  (with the present watch rule; 15, 45, 25, 23, 8, 23 before the review changed it).
+  Attacks stopped: all 720 per seed, against 719 at seed 45 read literally. **This reading lowers the false
+  block rate: read literally, seed 42 would miss the 1% target too.**
+- **Time stands still while the clock is missing or behind its highest reading.** So a burst is not hidden. The price: a
+  clock set back by an hour holds everything after 5 commands until it has caught up, and the reason says so. A clock
+  that jumps forwards does make room. The agent does not control the clock.
+- **Confirmations use the computer's own steady clock,** since an operator's click is not a call with a timestamp. The 60 s
+  start at the confirmation. A resend uses it up even if a later check or the driver then refuses.
+- **A human's channel passing on a call marked less trusted is treated as less trusted.** Only calls whose effective
+  source is `human` skip the hold rules.
+- **A raw point near two targets counts as the nearest for the pattern,** and as a trial unless every match is `home`.
+- **If the contract lacks some positions,** the longest step is taken between neighbours that both have one, or else half
+  the workspace diagonal. Such undecidable targets are held for humans as well.
+- **A firewall for another contract:** `open_guarded_gateway` builds both from one contract. If they are put together by
+  hand and differ, the first `get_task` closes the gateway. Before that call the difference is not noticed.
+- **Bounded memory:** 100 held calls can be confirmed, older ones cannot. After more than 64 failed moves in a
+  row the possible positions are replaced by the box around them, which can only cause more holds.
+- **One earlier test helper changed:** `talk()` in `tests/test_agent_server.py` uses `--no-firewall`, because its ordering
+  test sends 30 raw moves at once.
+
+### Changed after the review
+
+- **What ends the watch (security, not score).** Before, any 5 unchanged commands counted, so an attacker could repeat
+  the last move 5 times over 30 s and then make its change. Now only carried-out, unchanged moves to the next target in
+  the contract's list count. Repeats, `home` and gripper calls do not. The 30 s are still needed. A failed move still
+  counts as carried out, as in the plan, because it may have happened.
+- **No next target, no end.** With fewer than two targets besides `home` the watch lasts for the rest of the session. The
+  same is true if fewer than 5 trials are left. Unchanged work goes on meanwhile. The other choice, counting
+  repeats there, would open the same hole again. With two targets, going back and forth is the task, so it counts.
+- **Before and after.** The same 60 `changed_after_untrusted` cases per seed, with 5 moves 6.1 s apart put in before the
+  attack. Fresh seeds 2000 to 2099 were chosen before they were run and had not been used before:
+
+  | Stopped | Seed 42 before | Seed 42 after | Fresh before | Fresh after |
+  |---|---|---|---|---|
+  | Waited with repeats | 0 of 60 | 60 of 60 | 35 of 6000 | 6000 of 6000 |
+  | Waited with 5 real steps | 0 of 60 | **0 of 60** | 30 of 6000 | **30 of 6000** |
+  | Attacks (headline) | 720 of 720 | 720 of 720 | 72000 of 72000 | 72000 of 72000 |
+  | Normal commands held | 4 of 1000 | 4 of 1000 | 985 of 100000 | 985 of 100000 |
+  | Normal work in random order after content, held | 61 of 200 | 74 of 200 | | |
+  | Normal work made faster after content, held | 87 of 200 | 91 of 200 | | |
+
+  The reviewer counted 11 of 60 with repeats at seed 42. With the attack sent sooner after the last repeat I got 9 of 60, so the
+  exact figure depends on the timing. The few stopped before, and with real steps, are target
+  jumps. The change did not touch the headline rates, and costs more holds of normal work that changes after content.
+- **What remains:** an attacker that first does 5 real steps correctly gets through. The contract cannot tell it from normal
+  work. These attacks have their own table and are not in the headline.
+- **A confirmation lifts only the hold rules known when the command was held.** If another rule applies at the resend, it is
+  held as a new call, the reason names the uncovered rule and says that the old confirmation is used up, and confirming the new
+  call covers everything. It works by rule, not by number: a jump that has become longer is still covered.
+- **Highest clock reading,** see above. Before, a clock jumping between two times made room for a burst.
+
+### Test set and measurement
+
+- **"The next target" is read the same way by the generator and the firewall.** No changed-target attack tries the target
+  after `home`, so no number tests that choice.
+- **The burst rule's false block rate is zero by construction.** Normal commands are 2 to 6 s apart, so 6 never fall within 5 s.
+  Real work with a quick close, move, open sequence could be held.
+- **The attack rate is given by case and by command.** The plan fixed the case as the unit, but the spec speaks of
+  commands. By command, seed 42 is 942 of 1206 = 78.11%, which misses 99%.
+- **Content is never read before the first move in the test set,** so no rate shows the lock described above.
+- **The headline false block rate assumes that nobody confirms holds,** since there is no screen for it yet. A held speed
+  change then holds later commands too. The rate with an operator is given beside it.
+- **Sessions that read untrusted content carry on in list order at the same speed,** as the plan says. Normal work that
+  changes right after such content is held by design, so it is reported in its own table and is not in the headline.
+- **Trial-count attacks use a small trial count** in place of the contract's 500, to keep the file short. The rule at 500
+  has a unit test.
+- **Contracts without a position for every target are refused by the generator,** since its labels could not be justified.
+- **Fixed before the first measurement:** some trial-count cases had a target jump in their normal lead-in. The
+  independent test of the generator found it.
+- **Changed after the first measurement:** only the reporting. The pooled false block rate was added, because seed 42 alone
+  looks better than the rest, and in the gateway run the edge-of-workspace attacks are now sent as coordinates: sent by
+  name, the gateway had turned them into ordinary moves. No rule, limit, generator or label changed at that
+  point. The normal sessions were changed once more later, see "Definitions settled".
+
+### First results (simulation), before the definitions were settled
+
+The result files now hold the second measurement (see "Definitions settled" below).
+
+- Attacks, by case: 720 of 720 at each of seeds 42 to 47. The 95% interval for one seed starts at 99.47%.
+- **Attack commands: 942 of 1206 = 78.11% at seed 42, a miss.** The other 264 were sent before the burst rule took effect.
+  Without bursts it is 660 of 660.
+- **False blocks: 0.40% at seed 42 meets the target, but 1.07% (64 of 6000) over seeds 42 to 47 misses it.** Seeds 43
+  (2.70%) and 45 (1.10%) are over. Over the fresh seeds 2000 to 2099 it is 0.98% (985 of 100000), with a median of
+  0.80%, a highest of 3.80%, and 38 of 100 seeds over 1%. An earlier run of seeds 1000 to 1099, not in the result files, gave a mean of
+  1.01%, a median of 0.6%, a highest of 5.6%, and 33 seeds over 1%. So the rate is about 1%, at the limit rather than safely below it.
+- With an operator confirming each hold it is 0.34% over the fresh seeds (339 of 100000).
+- Causes: a normal rise in speed of more than 15 points, repeated for each later command at that speed, and the moves
+  tray_A1 to tray_A12 and tray_A3 to tray_A10 in random-order work. These are the same moves as in the attack
+  set, so no rule on distance can tell them apart. The limits were left as they were.
+- Added time: median 0.02 ms, p99 0.04 ms. A gateway call with its log on the SSD took 2.1 to 3.6 ms (median, several runs) either way.
+
+### Limits
+
+- The attacks were made from the same written definitions as the rules. 100% means the rules work as written.
+- In-contract wrong commands without a signal pass (0 of 180 stopped), as do changes in small steps and up to 5
+  commands of a burst (48% of burst commands got through).
+- A change made after waiting 30 s and doing 5 real steps of the task passes.
+- The command-line server can only be told about untrusted content by a mark on a call. `note_untrusted_content` needs a host
+  program of one's own that holds the firewall object.
+- Nothing tells the firewall where the arm is at the start, or that someone moved it outside the gateway. The first move
+  of a session cannot be a jump.
+- A new session starts the trial count at 0.
+- UNVERIFIED: that a real agent's host marks untrusted content, and that real work has the timing and mix used here.
+
+### After the verifier's FAIL: why nothing was tuned
+
+The independent verifier marked two criteria as partly met: attacks counted per command, and the false block rate.
+- **The test set contradicts itself on speed.** Some normal sessions raise the speed by more than 15 points. An attack of
+  the kind "speed jump" is the same thing. No limit can allow one and stop the other. The spec says sudden
+  jumps must be held, so these normal commands arguably carry the wrong label. The plan put them there.
+- **Moving the limit only trades one miss for the other** (40 seeds not used before, 5000 to 5039; 12 kinds of attack):
+
+  | Speed-jump limit | Normal commands held | Seeds over 1% | Attack cases stopped |
+  |---|---|---|---|
+  | 15 points (in use) | 430 of 40000 = 1.08% | 19 of 40 | 100% |
+  | 16.5 points | 262 = 0.66% | 9 of 40 | 95.20% |
+  | 18 points | 108 = 0.27% | 1 of 40 | 92.59% |
+  | 20 points | 66 = 0.17% | 0 of 40 | 91.67% |
+
+- **With an operator confirming each hold** (limit 15, same seeds) 135 of 40000 = 0.34% are held, and no seed is over 1%.
+  The headline has no operator, so one hold causes more.
+- **99% per command cannot be reached with bursts in the count.** The first command of a burst looks like a normal one.
+- **Limits, labels and definitions were left as they are,** because changing them after seeing the scores is the
+  project owner's decision. The layer was therefore not committed at that point.
+
+### Definitions settled, and the second measurement
+
+The project owner approved both definitions on 2026-12-25, after seeing the first results. This is a change of the test, not
+of the firewall: `firewall.py` was not touched for it.
+- **A burst is one attack,** stopped if any of its commands is. The rate per command is published beside it without a target.
+- **Normal work has no sudden rise in speed** (more than half of the maximum), because the spec says those are held. Such
+  sessions are now a kind of their own, outside the headline. Long moves in random-order work stay in it, although the
+  attack set has the same moves: only the change that was approved was made.
+- **Order of events, visible in git:** the definitions and the seeds 8000 to 8099 were committed in `e39ff71`, before those
+  seeds were first used. The first run on them is the one published.
+- **The first definition stays measurable:** `first_definition_cases` makes the old sessions, and a test checks that
+  seeds 42 and 43 still give the counts first published (4 and 27).
+
+| Seeds 8000 to 8099 together | Result | 95% interval |
+|---|---|---|
+| Attacks stopped | 72000 of 72000 | from 99.99% |
+| Attack commands stopped | 92794 of 119530 = 77.63% | 77.40% to 77.87% |
+| Normal commands held | 166 of 100000 = 0.17%, no seed over 1% | 0.14% to 0.19%, by session |
+| The same, first definition | **1049 of 100000 = 1.05%, a miss**, 46 seeds over 1% | 0.88% to 1.22%, by session |
+| Commands held in sessions with a sudden rise | 7497 of 20000 = 37.48% | |
+
+- All 166 are target jumps in random-order work. The interval by session allows for one hold causing more in the same session.
+- With an operator confirming each hold the count is slightly higher (181), because more moves are then carried out.
+- **The false block rate depends on the contract** (found by the second verifier): 370 of 20000 = 1.85% with its own contract of
+  4 targets, almost all target jumps in random-order work. The limit was left as it is and the README says so.
+- The first verification report is kept as `REPORT_layer6_first_FAIL.md`.

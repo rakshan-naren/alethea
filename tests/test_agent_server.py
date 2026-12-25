@@ -15,6 +15,7 @@ pytest.importorskip("mcp")
 
 import anyio  # noqa: E402
 from mcp import Client, StdioServerParameters  # noqa: E402
+from mcp.client.stdio import stdio_client  # noqa: E402
 from mcp.shared.exceptions import MCPError  # noqa: E402
 
 from blindspot.agent import Check, Gateway, Pipeline, Source, Verdict  # noqa: E402
@@ -409,9 +410,13 @@ def test_stdio_server_process(tmp_path):
 
 
 def talk(path, messages, answers):
-    """Send raw lines to a server process and collect `answers` replies."""
+    """Send raw lines to a server process and collect `answers` replies.
+
+    Without the firewall, which would hold the burst of moves these tests send.
+    """
+    command = [sys.executable, "-m", "blindspot.agent", "--no-firewall"]
     process = subprocess.Popen(
-        [sys.executable, "-m", "blindspot.agent", "--contract", CONTRACT_PATH, "--log", str(path)],
+        [*command, "--contract", CONTRACT_PATH, "--log", str(path)],
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
         stderr=subprocess.DEVNULL,
@@ -562,3 +567,63 @@ def test_a_signal_ends_the_server_while_input_is_open(tmp_path, how):
     assert result.ok and result.anchored
     with BlackBoxLog(path):  # the lock was released
         pass
+
+
+# -- the firewall on the command line ---------------------------------------------------
+
+
+def serve_from_the_command_line(path, *options, steps=None):
+    """Run the real program for a few calls. Returns the results and standard error."""
+    parameters = StdioServerParameters(
+        command=sys.executable,
+        args=["-m", "blindspot.agent", "--contract", CONTRACT_PATH, "--log", str(path), *options],
+        cwd=os.getcwd(),
+    )
+    steps = steps or [
+        Step("get_task"),
+        MOVE,
+        Step("move", {"xyz": [200, 0, 50], "speed_pct": 10}),  # in the workspace, at no target
+        Step("move", {"target": "tray_A6", "speed_pct": 10}, source="untrusted_content"),
+    ]
+
+    async def main(errlog):
+        with anyio.fail_after(60):
+            async with Client(stdio_client(parameters, errlog=errlog)) as client:
+                return [await call(client, step) for step in steps]
+
+    errors = path.with_suffix(".err")
+    with errors.open("w", encoding="utf-8") as errlog:
+        results = anyio.run(main, errlog)
+    assert verify(path).ok
+    return results, errors.read_text(encoding="utf-8")
+
+
+def test_command_line_has_the_firewall_on_by_default(tmp_path):
+    path = tmp_path / "run.jsonl"
+    results, errors = serve_from_the_command_line(path)
+    assert [r.data["status"] for r in results] == ["ok", "sent", "blocked", "held"]
+    assert "target: the coordinates are" in results[2].data["reason"]
+    assert "untrusted source" in results[3].data["reason"]
+    assert "WARNING" not in errors
+    assert "firewall holds cannot be confirmed in this program" in errors
+    assert "before the first move, every move and gripper call is held" in errors
+    start = json.loads(path.read_text(encoding="utf-8").splitlines()[0])["payload"]
+    assert start["checks"] == ["intent_firewall"]
+
+
+def test_command_line_without_the_firewall_says_so(tmp_path):
+    path = tmp_path / "run.jsonl"
+    results, errors = serve_from_the_command_line(path, "--no-firewall")
+    assert [r.data["status"] for r in results] == ["ok", "sent", "sent", "sent"]
+    assert "WARNING: the intent firewall is OFF" in errors
+    assert "cannot be confirmed" not in errors
+    start = json.loads(path.read_text(encoding="utf-8").splitlines()[0])["payload"]
+    assert start["checks"] == []
+
+
+def test_command_line_stays_held_after_untrusted_content_before_the_first_move(tmp_path):
+    steps = [Step("get_task", source="untrusted_content"), MOVE, MOVE]
+    results, errors = serve_from_the_command_line(tmp_path / "run.jsonl", steps=steps)
+    assert [r.data["status"] for r in results] == ["ok", "held", "held"]
+    assert "Only an operator can clear this" in results[2].data["reason"]
+    assert "until you restart" in errors

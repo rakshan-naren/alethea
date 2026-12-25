@@ -55,6 +55,14 @@ class RobotState:
     reading is unavailable MUST have ``None`` in that slot, and the
     matching ``*_valid`` tuple MUST have ``False`` at that index. A
     reading must never silently default to ``0.0``.
+
+    ``tool_xyz_mm`` is the position the *driver reports* for the tool (Layer
+    3). It is a claim, not ground truth. Drivers that cannot report it leave
+    it at the default, which is "missing".
+
+    A value may be present but flagged invalid: some joints have no current
+    sensor and always report 0, so the raw 0.0 is kept with
+    ``current_valid`` False. ``None`` means nothing was received at all.
     """
 
     joint_angles_deg: tuple[float | None, ...]
@@ -64,8 +72,15 @@ class RobotState:
     current_valid: tuple[bool, ...]
     temp_valid: tuple[bool, ...]
     timestamp: float
+    tool_xyz_mm: tuple[float | None, ...] = (None, None, None)
+    tool_xyz_valid: tuple[bool, ...] = (False, False, False)
 
     def __post_init__(self) -> None:
+        if len(self.tool_xyz_mm) != 3 or len(self.tool_xyz_valid) != 3:
+            raise ValueError(
+                "RobotState: tool_xyz_mm and tool_xyz_valid must each have 3 entries, got "
+                f"{len(self.tool_xyz_mm)} and {len(self.tool_xyz_valid)}"
+            )
         lengths = {
             len(self.joint_angles_deg),
             len(self.joint_current_a),
@@ -88,11 +103,12 @@ class RobotState:
             (self.joint_angles_deg, self.angles_valid, "angles"),
             (self.joint_current_a, self.current_valid, "current"),
             (self.joint_temp_c, self.temp_valid, "temp"),
+            (self.tool_xyz_mm, self.tool_xyz_valid, "tool_xyz"),
         ):
             for idx, (v, ok) in enumerate(zip(value, valid, strict=True)):
                 if v is None and ok:
                     raise ValueError(
-                        f"RobotState: joint_{name}[{idx}] is None but "
+                        f"RobotState: {name}[{idx}] is None but "
                         f"{name}_valid[{idx}] is True -- a missing reading "
                         "must be marked invalid"
                     )

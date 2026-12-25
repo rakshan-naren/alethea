@@ -6,9 +6,9 @@ what an agent *claims* it did and what actually happened in the physical world, 
 an intent firewall, a reality witness (camera vs. claimed state), a drift sentinel,
 and a hash-chained audit log.
 
-## Current scope: Layer 1 (Foundations) + Layer 2 (Simulation)
+## Current scope: Layers 1-3 (Foundations, Simulation, Robot drivers)
 
-This repository currently implements **Layer 1 and Layer 2**. It still contains no
+This repository currently implements **Layers 1 to 3**. It still contains no
 intent firewall, no reality witness, no drift sentinel (MCUSUM), and no hash-chained
 log -- those are later layers.
 
@@ -20,8 +20,8 @@ log -- those are later layers.
   validator (`TaskContract`, `load_contract`, `ContractValidationError`).
 - `blindspot/core/config.py` -- a single seeded `numpy.random.Generator` source
   (`get_rng`, `set_seed`) and idempotent logging setup (`setup_logging`).
-- `blindspot/core/robot.py` -- the abstract `Robot` driver interface (no
-  implementation; a later layer provides the real AgileX PiPER X driver).
+- `blindspot/core/robot.py` -- the abstract `Robot` driver interface (implemented by
+  the Layer 2 `SimulatedArm` and the Layer 3 backends).
 - `contracts/place_samples.yaml` -- an example task contract.
 
 ### Layer 2 -- Simulation
@@ -40,8 +40,43 @@ log -- those are later layers.
   `(sigma_mm, rho_mm)` sweep that writes `calibration_results.csv` and fits a
   power law to the detection-time data.
 
-See `DECISIONS.md` for a running log of design choices made while building both
-layers.
+### Layer 3 -- Robot drivers
+
+**Nothing here has run on a real arm.** The PiPER backend is tested only against a fake
+SDK and against the real `piper_sdk` code on an in-process virtual CAN bus. Every
+assumption that needs hardware to confirm is tagged `UNVERIFIED[Pn]` in the code and
+listed in `DECISIONS.md`.
+
+- `blindspot/drivers/base.py` -- `DriverBackend(Robot)`: adds `connect`, `enable`,
+  `disable`, `rest`, `stop` and `disconnect`, plus the checks both backends share.
+- `blindspot/drivers/sim_backend.py` -- `SimBackend`, a driver around `SimulatedArm`
+  with switchable fault injectors.
+- `blindspot/drivers/piper_backend.py` -- `PiperBackend` for the AgileX PiPER X, using
+  `piper_sdk` over SocketCAN (Linux only).
+- `blindspot/drivers/factory.py` -- `make_robot("sim" | "piper", ...)`.
+
+```python
+from blindspot.core.contract import load_contract
+from blindspot.drivers import make_robot
+
+contract = load_contract("contracts/place_samples.yaml")
+robot = make_robot("sim", contract=contract)
+# Real arm: tool_length_mm is the measured distance from the J6 point to the tool tip.
+# Without it, every move is refused.
+# robot = make_robot("piper", contract=contract, can_name="can0", tool_length_mm=...)
+
+robot.connect()  # opens the connection, never powers motors
+robot.enable()   # the only call that powers motors
+```
+
+Both backends refuse moves outside the contract's workspace or over the speed cap (30%
+by default, or the contract's limit if lower). `move()` returns a `Decision` once the
+command is sent, which does not mean the arm has arrived.
+
+**Warning:** the arm may drop when motor power is cut (`disable()` or power-off) and may
+sink after `stop()`. Call `rest()` first, or support the arm.
+
+See `DECISIONS.md` for a running log of design choices made while building each layer.
 
 ## Install
 
@@ -50,6 +85,9 @@ From the repository root:
 ```sh
 pip install -e ".[dev]"
 ```
+
+To use the real arm, also install the pinned SDK: `pip install -e ".[dev,piper]"`. The
+simulation does not need it, and tests that need it are skipped without it.
 
 If `pip` is not on your `PATH`, use `python -m pip install -e ".[dev]"` instead.
 

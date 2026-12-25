@@ -109,6 +109,11 @@ class SimulatedArm(Robot):
             return self.get_observed_position_mm()
         return self._cached_observed_position_mm
 
+    @property
+    def sim_time(self) -> float:
+        """Simulated clock: the number of `step()` calls so far."""
+        return self._t
+
     def consume_last_flag(self) -> str | None:
         """Return (and clear) the spoof flag, if any, set by the last `read_state()` call."""
         flag, self._last_flag = self._last_flag, None

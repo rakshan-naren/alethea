@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "blindspot"
 version = "0.1.0"
-description = "BlindSpot: a security/truth layer between an AI agent and a robot arm driver. Layer 1 (Foundations) only."
+description = "BlindSpot: a security/truth layer between an AI agent and a robot arm driver. Layers 1-3: foundations, simulation, robot drivers."
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
@@ -14,6 +14,13 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+# piper_sdk 0.6.2 imports typing_extensions without declaring it, and passes
+# python-can the `bustype` argument that python-can 5 removes.
+piper = [
+    "piper_sdk==0.6.2",
+    "python-can>=4,<5",
+    "typing_extensions",
+]
 dev = [
     "pytest",
     "ruff",

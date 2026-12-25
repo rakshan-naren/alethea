@@ -525,3 +525,167 @@ From `REVIEW_calibration.md`:
   instead of silently calibrating to 1 alarm. Tested. The sigma check still runs
   first.
 - L6: left as is; documented above.
+
+## Layer 3: driver interface
+
+Source of truth for the SDK: the installed source of `piper_sdk` 0.6.2
+(`C_PiperInterface_V2`) with `python-can` 4.7.0. No arm was connected. Tests use a
+fake SDK, plus the real SDK code on python-can's in-process `virtual` bus.
+
+### Decisions
+
+- Lifecycle methods (`connect`, `enable`, `disable`, `rest`, `stop`, `disconnect`) sit on a
+  new `DriverBackend(Robot)`, not on `Robot` -- higher layers need only the original three
+  methods, and existing `Robot` subclasses keep working.
+- Lifecycle failures raise a `DriverError`. `move`/`gripper`/`rest`/`stop` return a
+  `Decision`, with HALT reasons starting "refused: " (nothing sent) or "failed: " (trouble
+  while sending or waiting) -- the caller must be able to tell these apart.
+- Speed over the cap is refused, not clamped -- a request is never silently changed. The
+  effective cap is the lower of the driver cap (default 30%) and the contract's.
+- Speeds are floored to a whole percent and anything under 1% is refused -- the protocol
+  carries an integer, and rounding up could exceed the request.
+- No contract loaded means every move and gripper command is refused -- no limits known
+  means nothing is allowed.
+- `allowed_targets`, trial count and command source are not checked here -- they belong to
+  the Layer 6 firewall.
+- `RobotState` gained optional `tool_xyz_mm`/`tool_xyz_valid` at the end, defaulting to
+  missing -- the witness needs a claimed tool position, and older code is unaffected.
+- `SimBackend.read_state` reports the claimed position (then spoofing), not
+  `SimulatedArm.read_state`'s camera-like observed one -- otherwise the simulated driver
+  would see its own drift, which a real one cannot.
+- `SimBackend` reports joint angles, currents and temperatures as `None` -- the simulation
+  models none of them, and Layer 2's xyz-in-angle-slots and 0.0 A placeholders would pass
+  as real readings through this interface. Layer 2 itself is unchanged.
+- `SimBackend` timestamps are the simulated step count (new `SimulatedArm.sim_time`) -- runs
+  stay reproducible.
+- Switching the drift injector off keeps the offset already accumulated -- a real
+  misaligned arm would not snap back.
+- `PiperBackend` moves with MOVE L, not MOVE P -- the workspace is a convex box, so a
+  straight line between two inside points stays inside.
+- A move that starts outside the workspace (beyond the contract's `tolerance_mm`) is accepted
+  only at 10% speed or less, and the reason says the path is not checked -- the arm could
+  never enter otherwise, for example after `rest()`. Both backends apply this.
+- The contract workspace applies to the tool tip. `tool_length_mm` has no default, and
+  without it moves are refused and the tool position is `None` -- a guessed length could put
+  the tool through the table.
+- The J6 target must be inside the workspace's x and y ranges and above its floor; only the
+  top may be exceeded, since a downward tool puts J6 above the tip -- otherwise an allowed tip
+  target could send J6 into the arm's own base. It uses contract numbers only, not an invented
+  keep-out radius. Cost: some reachable targets are refused when the tool is tilted or
+  horizontal, and the driver cannot reorient the tool.
+- `move`, `gripper` and `rest` run one at a time, and a second one is refused, not queued --
+  commands from two threads could otherwise pair one's speed with the other's target.
+- The measured orientation is held during moves -- the contract does not define one.
+- Readings count as missing unless the SDK timestamp is non-zero and recent and `Hz` is
+  above 0 -- the SDK returns 0 for anything it has not received, and hides a dead joint
+  pair behind a live one. Joint angles are therefore all-or-nothing.
+- A raw current of 0 is kept as 0.0 with `current_valid=False`; missing feedback is
+  `None` -- "sent zero" and "sent nothing" are different facts. One silent motor makes the
+  currents and temperatures of all six `None`, because the SDK's `Hz` is 0 if any is absent.
+- The status of every CAN frame is recorded by wrapping the SDK bus's `SendCanMessage` --
+  SDK commands return nothing and only log failures.
+- A target that was not sent in full after its mode frame, including not at all, latches the
+  driver and sends the emergency stop, even though the arm may sink -- a slow descent is
+  preferred to motion towards an unknown mix of old and new coordinates, or an old target in
+  a new mode. Ctrl+C while the target is being sent does the same.
+- Any motor fault bit (voltage, temperature, over-current, collision, stall, driver error)
+  refuses `move`, `gripper` and `rest`; `enable`, `stop` and `disable` still work -- the SDK
+  does not say that such a fault also shows in the arm status.
+- An unsent stop frame is retried up to 5 times over about 0.1 s, then reported as failed --
+  a momentarily full transmit queue must not lose a stop.
+- `stop()`, `disable()` and `disconnect()` win over a running `enable()`, `move()` or `rest()`:
+  nothing that powers or moves the arm is sent after them -- safety commands must not race.
+- Only one connected `PiperBackend` per CAN name in a process -- the SDK shares one object per
+  name, so two would corrupt each other's send status and close each other's port.
+- Power changes are confirmed only by feedback at least 0.25 s newer than a command that went
+  out -- older feedback may describe the state before it.
+- Timeouts use a monotonic clock, frame ages the wall clock -- a clock correction must not
+  stretch a timeout.
+- `connect()` skips the SDK's start-up queries (`piper_init=False`) and waits for new joint
+  feedback -- connecting then sends nothing, and the SDK does not report a failed open.
+- `stop()` latches until reconnect and re-enable. The SDK's resume/reset code is never
+  sent -- it documents that the arm loses power and falls.
+- `rest()` never cuts power, and `disable()` never moves first -- the operator decides when
+  the arm may drop.
+- `make_robot("piper")` checks that the CAN interface exists without opening it -- fails
+  fast while keeping `connect()` the only thing that opens CAN. SocketCAN (Linux) only.
+- `piper_sdk` is an optional extra, pinned to 0.6.2 -- the simulation should not need it, and
+  the driver depends on SDK internals. The extra adds `typing_extensions` (imported by the
+  SDK but not declared) and `python-can<5` (the SDK passes `bustype`, which python-can has
+  deprecated).
+
+### Note for Layer 8
+
+Both backends refuse out-of-workspace and over-speed moves. So "without BlindSpot, the
+attack executes" (Act 1) cannot be shown through `SimBackend` as is. Layer 8 will have to
+drive `SimulatedArm` directly for that case, or load a permissive contract, and say so.
+After `rest()`, moves are limited to 10% speed if the tool tip rests outside the workspace.
+Whether it does depends on the contract and tool length: with a 145 mm tool, the SDK's zero
+pose puts the tip at about (201, 0, 226) mm, inside the sample workspace. The tool is then
+nearly horizontal, so the J6 limits also refuse tip targets with x below about 295 mm.
+
+### UNVERIFIED on hardware
+
+Each tag also appears at the relevant place in `blindspot/drivers/piper_backend.py`.
+
+- UNVERIFIED[P1]: `piper_sdk` 0.6.2 supports the PiPER X. Its source only names "Piper".
+- UNVERIFIED[P2]: the contract's workspace frame is the arm's base frame.
+- UNVERIFIED[P3]: the tool geometry. The SDK's `piper_read_tcp_pose.py` calls its poses "J6
+  Pos" and adds the tool along J6's +Z axis (145 mm in the demo) with R = Rz*Ry*Rx. The driver
+  does the same. The convention and the real tool length must be checked on the arm.
+- UNVERIFIED[P4]: MOVE L follows a straight line, and its behaviour near singularities.
+- UNVERIFIED[P5]: sending the mode and target once is enough. SDK demos resend in a loop.
+- UNVERIFIED[P6]: feedback rates. A stream under about 10 Hz would flicker to `None`, and
+  moves would be refused.
+- UNVERIFIED[P7]: which joints lack current sensing. The SDK docs say only "1.5KG" motors.
+- UNVERIFIED[P8]: gripper travel (50 mm) and effort (1.0 N·m), taken from the SDK demo.
+- UNVERIFIED[P9]: all joints at 0 is a pose the arm can rest in without power.
+- UNVERIFIED[P10]: whether, and how fast, the arm drops when motor power is cut.
+- UNVERIFIED[P11]: CAN frame timestamps are epoch seconds. If not, every reading is missing.
+- UNVERIFIED[P12]: how long enabling takes, and whether the arm moves as motors engage.
+- UNVERIFIED[P13]: what the PiPER X does on the emergency-stop command. The SDK's demo README
+  says the arm is allowed "to descend slowly", so it must not be treated as a hold.
+- UNVERIFIED[P14]: the arm accepts a rest move while reporting no-solution, singularity or
+  target-over-limit.
+- UNVERIFIED[P15]: the joint-space path of `rest()` is clear of the table, fixtures and the
+  arm itself. Nothing checks it.
+- UNVERIFIED[P16]: whether `disable()` also releases the gripper. Only motors 1-6 are checked.
+- UNVERIFIED[P17]: a mode frame alone moves nothing. The arm is assumed to hold still between
+  the mode and the target, and when a stop, disable or disconnect drops the target, instead of
+  resuming an older target in the new mode.
+- UNVERIFIED[P18]: the rest of the arm stays clear of the table, fixtures and itself during a
+  move. Only the tool tip and the J6 point are checked.
+- UNVERIFIED[P19]: what the per-motor fault bits mean on the PiPER X, and that none is set in
+  normal use. If one is, every move is refused.
+- UNVERIFIED[P20]: the arm obeys the speed percentage in MOVE L, and what a given percentage
+  is in mm/s. The SDK documents the field, but the speed cap depends on it.
+
+### Post-review fixes (Layer 3, round 1)
+
+From `REVIEW_layer3.md`, which has the full table:
+
+- H1: workspace checks and `tool_xyz_mm` used the J6 point. They now use the tool tip.
+- M1: the SDK's own description of the emergency stop is quoted, and `stop()` warns.
+- M2, L3: enable and motion frames can no longer follow a concurrent stop or disable.
+- M3: a second connection on the same CAN name is refused.
+- M4: moves starting outside the workspace are limited to 10% speed and flagged.
+- M5: tests added for the six unprotected behaviours; each mutation now fails a test.
+- L1, L2, L4-L9: fixed.
+
+### Post-review fixes (Layer 3, round 2)
+
+- R2-M1: the J6 target is limited sideways as well as at the floor. New tag P18.
+- R2-M2: one motion command at a time; others are refused while it runs.
+- R2-M3: a mode frame without its target latches and stops, like a partial target. New tag P17.
+- R2-L1: tests added for the five unprotected checks; each mutation now fails a test.
+- R2-L2: `disconnect()` during `connect()` is honoured.
+- R2-L3: `read_state` waits for motor feedback first, then reads positions and timestamps.
+  Positions can still be up to `max_age_s` (0.5 s) old.
+- R2-L4: the stop frame is retried.
+- R2-L5: the Layer 8 note above is corrected.
+
+### Post-review fixes (Layer 3, round 3)
+
+- R3-M1: any motor fault bit refuses motion, naming the joint and fault. New tag P19.
+- R3-L1: Ctrl+C while a target is being sent latches and stops, then re-raises.
+- R3-L2: tests added for the two unprotected guards; each mutation now fails a test.

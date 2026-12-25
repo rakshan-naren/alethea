@@ -21,7 +21,7 @@ Keep this table updated at the end of every /layer run.
 | 2 | Simulation | Done (77d093e) |
 | 2.1 | Calibration fix | Done (22cf86a) |
 | 3 | Driver interface | Done (9da461d) |
-| 4 | Black-box log | Not started |
+| 4 | Black-box log | Done (59b8642) |
 | 5 | Agent interface (MCP) | Not started |
 | 6 | Intent firewall | Not started |
 | 7 | Reality witness + drift sentinel | Not started |

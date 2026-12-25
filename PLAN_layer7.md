@@ -77,3 +77,22 @@ current is flagged unreliable); temperature jump. Limits about the real arm are 
 | False-alarm rate holds on fresh data at two or more levels | six levels, fresh seed |
 | Fit reported, difference from dossier stated | script output, README, DECISIONS |
 | Silent failures at sigma 2 mm reported | script output |
+
+## Amendment 1, after the first measurement (seed 9000) and review round 1
+
+Committed before the changes were built or measured. The first results (position accuracy missed: 86.6% in x/y, 27.8% in 3-D) stay published in
+DECISIONS.md. Targets, grid, sample sizes, k, the false-alarm target and the fit are unchanged. The final measurement uses evaluation seed **9100**, once.
+Seeds 9100 to 9199 were not used before. Calibration seed stays 42.
+
+| Change | Reason (not the score) |
+|---|---|
+| Marker corners: each side is located where the brightness crosses halfway between dark and light, lines are fitted, and neighbouring lines intersected. Occluded or scattered edges give no measurement | `cornerSubPix` puts blurred corners about 0.2 px inwards, which grows with blur. The marker looks too small and so too far away: a systematic error of a library function, confirmed by two methods that do not use it |
+| The calibrated mean of the witness error is kept per target (a raw move uses the target it matches; an unknown place uses the overall mean). The covariance is the spread within targets | Camera errors depend on the place. Mixed into one mean, repeating one target looks like drift |
+| The covariance used with a camera has a floor of 0.1 mm standard deviation per axis (a tenth of the sample contract's tolerance) | Otherwise tiny systematic errors, far below what matters, raise alarms. It applies to the camera path only, not to the Gaussian sweep |
+| New alarm "large error": one trial whose error, minus the mean, is longer than the tolerance plus 4.5 standard deviations (largest axis) | Errors that alternate in direction cancel in the MCUSUM. Layer 8 also needs "one large witness error". Its own false-alarm rate is reported beside the sentinel's |
+| "Witness blind" also when 3 of the last 5 trials have no measurement | Two of three missing never raised it |
+| A finite but absurd claimed position is a large error, not "no measurement" | It is a lie, not a gap |
+| A new baseline is refused if the reference markers do not fit their known layout | A displaced marker would shift every reading |
+
+Added measurements: no-drift trials with rendered frames for one target repeated, three targets in turn, and random order (reported);
+alternating errors.

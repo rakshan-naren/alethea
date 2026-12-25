@@ -22,6 +22,23 @@ allowed_targets:
   - tray_A12
   - home
 
+# UNVERIFIED[A1]: PLACEHOLDER positions, invented for the simulator. Measure every
+# one on the real table (tool tip, mm, arm base frame) before using a real arm.
+target_positions_mm:
+  tray_A1: [220, -80, 60]
+  tray_A2: [220, 0, 60]
+  tray_A3: [220, 80, 60]
+  tray_A4: [260, -80, 60]
+  tray_A5: [260, 0, 60]
+  tray_A6: [260, 80, 60]
+  tray_A7: [300, -80, 60]
+  tray_A8: [300, 0, 60]
+  tray_A9: [300, 80, 60]
+  tray_A10: [340, -80, 60]
+  tray_A11: [340, 0, 60]
+  tray_A12: [340, 80, 60]
+  home: [250, 0, 200]
+
 trials: 500
 tolerance_mm: 1.0
 

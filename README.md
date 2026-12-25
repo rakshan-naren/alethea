@@ -6,11 +6,12 @@ what an agent *claims* it did and what actually happened in the physical world, 
 an intent firewall, a reality witness (camera vs. claimed state), a drift sentinel,
 and a hash-chained audit log.
 
-## Current scope: Layers 1-4 (Foundations, Simulation, Robot drivers, Black-box log)
+## Current scope: Layers 1-5 (Foundations, Simulation, Robot drivers, Black-box log, Agent interface)
 
-This repository currently implements **Layers 1 to 4**. It still contains no
+This repository currently implements **Layers 1 to 5**. It still contains no
 intent firewall, no reality witness and no drift sentinel (MCUSUM) -- those are later
-layers. Nothing writes to the black-box log automatically yet.
+layers. An agent's calls are logged, but beyond the robot driver's own workspace and speed
+limits nothing blocks a harmful one yet.
 
 ### Layer 1 -- Foundations
 
@@ -110,6 +111,61 @@ python -m blindspot.log verify run.jsonl --expected-head COUNT:HASH
   and 22.8 ms on the hard disk, where **the target is missed**. Write logs to an SSD. To measure yours:
   `python scripts/measure_log_overhead.py --dir FOLDER`.
 
+### Layer 5 -- Agent interface
+
+`blindspot/agent/` is an MCP server that gives an AI agent four tools. Every call is
+validated, logged, passed through a list of checks (empty for now), run, and logged again.
+
+```sh
+pip install -e ".[agent]"
+python -m blindspot.agent --contract contracts/place_samples.yaml --log run.jsonl
+```
+
+This serves the **simulator** over stdio, so start it from an MCP client. The real arm is
+not offered. Ctrl+C stops it after the running call and closes the log.
+
+| Tool | Arguments | Does |
+|---|---|---|
+| `get_task` | none | Returns the task's limits and targets |
+| `read_state` | none | Returns what the robot reports; missing readings are null |
+| `move` | `speed_pct`, and either `target` or `xyz` (mm) | Sends the tool tip there |
+| `gripper` | `action`: `open` or `close` | Moves the gripper |
+
+`sent` means the robot accepted a command, not that it arrived.
+
+Later layers plug in as checks:
+
+```python
+from blindspot.agent import Check, Gateway, Pipeline, Verdict
+
+
+class SlowOnly(Check):
+    name = "slow_only"
+
+    def check(self, call):
+        if call.command is not None and call.command.speed_pct > 10:
+            return Verdict.block("faster than 10%")
+        return Verdict.allow()  # or Verdict.hold("why a human should confirm")
+
+    def observe(self, call, result):  # optional: sees every call with its outcome
+        pass
+
+
+# With the `robot`, `contract` and `log` from the examples above:
+with Gateway(robot, contract, log, Pipeline([SlowOnly()])) as gateway:
+    ...  # blindspot.agent.server.create_server(gateway) builds the MCP server
+```
+
+A check that raises blocks the call. A check must not call the gateway: give it its own
+reference to the robot and the log.
+
+**Limits**
+
+- The `untrusted_content` mark on a call depends on the agent's host setting it.
+- Anything that talks to the arm without the gateway is neither checked nor logged.
+- Input that is not a valid tool call request is not logged. It cannot reach the robot.
+- It has been tested with scripted clients only, not with a language model.
+
 See `DECISIONS.md` for a running log of design choices made while building each layer.
 
 ## Install
@@ -119,6 +175,8 @@ From the repository root:
 ```sh
 pip install -e ".[dev]"
 ```
+
+The agent interface needs `pip install -e ".[dev,agent]"`; its server tests are skipped without it.
 
 To use the real arm, also install the pinned SDK: `pip install -e ".[dev,piper]"`. The
 simulation does not need it, and tests that need it are skipped without it.

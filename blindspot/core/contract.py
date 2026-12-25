@@ -10,7 +10,8 @@ to decide whether a command is in-bounds.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from collections.abc import Iterator, Mapping
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -46,6 +47,25 @@ class WorkspaceBounds:
     z: tuple[float, float]
 
 
+class _ReadOnlyPositions(Mapping[str, tuple[float, float, float]]):
+    """Cannot be edited, but unlike `MappingProxyType` can be copied and pickled."""
+
+    def __init__(self, positions: Mapping[str, tuple[float, float, float]]) -> None:
+        self._positions = {name: tuple(xyz) for name, xyz in positions.items()}
+
+    def __getitem__(self, name: str) -> tuple[float, float, float]:
+        return self._positions[name]
+
+    def __iter__(self) -> Iterator[str]:
+        return iter(self._positions)
+
+    def __len__(self) -> int:
+        return len(self._positions)
+
+    def __repr__(self) -> str:
+        return repr(self._positions)
+
+
 @dataclass(frozen=True)
 class TaskContract:
     """A validated task contract."""
@@ -58,6 +78,14 @@ class TaskContract:
     tolerance_mm: float
     on_block: str
     on_alarm: str
+    # Where named targets are. Optional: a target without a position can only be
+    # reached by giving coordinates. Copied and made read-only on creation, because
+    # it decides where the arm goes.
+    target_positions_mm: Mapping[str, tuple[float, float, float]] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        positions = _ReadOnlyPositions(self.target_positions_mm)
+        object.__setattr__(self, "target_positions_mm", positions)
 
 
 _REQUIRED_FIELDS = (
@@ -117,6 +145,35 @@ def _parse_axis(workspace: dict[str, Any], axis: str) -> tuple[float, float]:
             f"min={lo}, max={hi}"
         )
     return (lo, hi)
+
+
+def _parse_target_positions(
+    raw: Any, allowed_targets: list[str], workspace: WorkspaceBounds
+) -> dict[str, tuple[float, float, float]]:
+    """Validate the optional target position table."""
+    if raw is None:
+        return {}
+    if not isinstance(raw, dict):
+        raise ContractValidationError(
+            "Task contract field 'target_positions_mm' must map target names to [x, y, z]"
+        )
+    positions: dict[str, tuple[float, float, float]] = {}
+    for name, value in raw.items():
+        where = f"Task contract field 'target_positions_mm.{name}'"
+        if name not in allowed_targets:
+            raise ContractValidationError(f"{where} is not one of the allowed_targets")
+        if not isinstance(value, list) or len(value) != 3:
+            raise ContractValidationError(f"{where} must be [x, y, z], got: {value!r}")
+        bounds = (workspace.x, workspace.y, workspace.z)
+        for axis, number, (lo, hi) in zip("xyz", value, bounds, strict=True):
+            if isinstance(number, bool) or not isinstance(number, (int, float)):
+                raise ContractValidationError(f"{where} {axis} must be a number, got: {number!r}")
+            if not (lo <= number <= hi):  # also refuses NaN and infinity
+                raise ContractValidationError(
+                    f"{where} {axis}={number} is outside workspace_mm.{axis} [{lo}, {hi}]"
+                )
+        positions[name] = (float(value[0]), float(value[1]), float(value[2]))
+    return positions
 
 
 def _validate(data: dict[str, Any]) -> TaskContract:
@@ -216,6 +273,9 @@ def _validate(data: dict[str, Any]) -> TaskContract:
         tolerance_mm=tolerance_mm,
         on_block=on_block,
         on_alarm=on_alarm,
+        target_positions_mm=_parse_target_positions(
+            data.get("target_positions_mm"), allowed_targets, workspace
+        ),
     )
 
 

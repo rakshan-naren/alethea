@@ -44,7 +44,7 @@ import os
 import re
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
@@ -205,7 +205,7 @@ def to_payload(obj: Any) -> Any:
         return {f.name: to_payload(getattr(obj, f.name)) for f in dataclasses.fields(obj)}
     if isinstance(obj, Enum):
         return to_payload(obj.value)
-    if isinstance(obj, dict):
+    if isinstance(obj, Mapping):  # including read-only ones
         return {key: to_payload(item) for key, item in obj.items()}
     if isinstance(obj, (list, tuple)):
         return [to_payload(item) for item in obj]

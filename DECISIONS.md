@@ -788,3 +788,115 @@ From `REVIEW_layer3.md`, which has the full table:
 - R3-L1 and R3-L2 (Layer 4): wording only. The limits above now also cover small consistent changes
   to both files, several crashes in a row, an emptied log with a deleted head, and a zero-filled
   head after a power cut during creation.
+
+## Layer 5: Agent interface (MCP)
+
+- **SDK:** `mcp` 2.4.1 (`mcp>=2.4,<3`, optional extra `agent`). In 2.x `FastMCP` was renamed `MCPServer`.
+- **Low-level `Server`, not `MCPServer`:** `MCPServer` converts argument types and rejects bad arguments
+  before our code runs, so those calls would never be logged.
+- **`Gateway` has no MCP code:** the safety path can be tested and reused without the SDK.
+- **The operator fixes the source of a connection.** A call may lower its own trust through
+  `_meta["blindspot/source"]`; trying to raise it is blocked, because an injected agent would try that.
+- **Two log entries per call**, `command` before acting and then `block`, `hold` or `decision`, linked by
+  `call_id`. Ids start with the position in the log of the session's first entry, so they stay unique when a
+  log is continued and need no randomness. A gap in the numbers shows a call that could not be recorded.
+- **Opening a gateway writes a `note`** with the contract, the backend class, the names of the checks and the
+  session id, and each connection adds a `note` with its source, so the log shows which limits applied. If
+  the note cannot be written, the gateway does not open.
+- **One open gateway per robot and per log.** A second one is refused until the first is closed, because two
+  would have separate locks and could repeat ids. This is enforced within one process only.
+- **Log failures:** if the first entry fails, the robot is not touched. If the second fails, the agent is
+  told so and the gateway refuses every later call until the operator restarts it.
+- **Fail closed:** a check that raises or returns anything but a `Verdict` blocks the call. A check whose
+  `observe` raises closes the gateway, because its picture of the robot can no longer be trusted.
+- **Checks may observe results** (`observe`), so Layer 7 can compare them with the camera without changing
+  the gateway. They see every recorded call, including malformed, forged and blocked ones, so Layer 6 can
+  react to those too. Each gets its own copy of the result. The pipeline is empty in this layer.
+- **A check or driver must not call the gateway.** Waiting for the lock would hang, so the nested call is
+  refused and logged at once. The outer call is blocked if it was still being checked; otherwise the gateway
+  closes.
+- **Strict arguments:** unknown names, booleans, numeric text, NaN and infinity are refused, not converted.
+- **Arguments the log cannot hold, or longer than 2000 characters,** are stored as cut text plus a SHA-256
+  of the uncut text, so a call cannot avoid the log by being odd. `text_is_complete` is false if part of
+  them (such as very deep nesting) could not be turned into text; the hash then does not cover that part.
+- **One call at a time, in order of arrival**, because running gripper and move commands in another order can
+  drop a sample. Calls on one connection keep the order they were sent in, including calls the SDK rejects.
+  Across connections, the order is by arrival at the gateway.
+- **At most 64 calls run or wait per connection.** Any more get "busy", which is logged. 64 is a guess at
+  more than any real agent sends at once. Busy refusals are logged as they happen, not in line.
+- **A cancelled call** that has not reached the robot does nothing; one that has runs to its end. Both are
+  logged.
+- **A null source tag is blocked** like any other unknown source; only a missing tag means "no claim". A host
+  that sends null by mistake would otherwise lose the untrusted mark unnoticed.
+- **An interruption (such as Ctrl+C) closes the gateway** and never adds a second outcome to a call. The entry
+  says "nothing was done" only if the robot had not been used.
+- **`Gateway.close()` lets only the running call finish.** Calls already waiting are refused and logged before it
+  returns, because an operator who closes the gateway does not expect more moves.
+- **A signal ends the command-line server at once** (Ctrl+C, Ctrl+Break, SIGTERM): the running call finishes,
+  waiting calls are logged as cancelled, the log is closed, and the process exits with code 130. It uses
+  `os._exit`, because the SDK's thread that reads standard input cannot be interrupted while the pipe is open.
+  Answers not yet sent may be lost. Tested on Windows with Ctrl+Break, and with SIGINT raised inside the
+  process; a Ctrl+C typed in a console and SIGTERM (Linux, macOS) have not been tested.
+- **A hold is not executed and not queued:** the agent must call again after a human confirms. Layer 8
+  decides how confirmation works.
+- **"sent" is not "arrived":** the driver only confirms that it accepted the command. Exception text from
+  the robot or a check goes to the log, not to the agent.
+- **No connect, enable, stop or disconnect tools:** power is the operator's decision. The command line
+  offers only the simulator.
+- **`get_task` leaves out `on_block` and `on_alarm`,** so it does not tell an attacker how we react.
+- **A move by coordinates has the target label `(xyz)`,** because it names no contract target. The Layer 6
+  firewall must decide whether such moves are allowed.
+- **`target_positions_mm` is a new optional contract field,** because `move(target)` needs coordinates and
+  the contract had only names. Positions must be inside the workspace.
+- UNVERIFIED[A1]: the positions in `contracts/place_samples.yaml` are invented for the simulator. Measure
+  every one on the real table before using a real arm.
+
+**Limits**
+
+- Only the agent's host can mark a call as `untrusted_content`. If the host does not, or the agent leaves
+  the mark out, the call is logged as `agent`. The tag is a hint, not proof.
+- Not in the log, because they never become a tool call and cannot reach the robot: invalid JSON or
+  JSON-RPC, requests with a rejected protocol envelope, and `tools/call` sent as a notification. Tool
+  calls the SDK rejects later (malformed, or before the handshake) are logged.
+- Logging those SDK-rejected calls uses `Server.middleware`, which the SDK calls provisional. A 2.x update
+  could change it. Tests cover malformed calls (both client modes) and calls before the handshake (stdio).
+- A second process could still drive the arm directly. The gateway guards only what goes through it.
+- Re-entry is detected on the same thread and in threads that copy the context (`asyncio.to_thread`,
+  `anyio.to_thread`). A check that waits for a plain new thread which calls the gateway still hangs.
+- Only scripted clients were used; no language model has been connected.
+- The simulator starts outside the workspace, so the driver refuses a first move above 10% speed. The
+  agent gets that reason, but `get_task` does not mention the limit.
+
+**Time per `move`, simulator, one run each, measured after the round 1 fixes**
+
+| Path | Log | Calls | Median | p95 | Max |
+|---|---|---|---|---|---|
+| Gateway | none | 1000 | 0.09 ms | 0.11 ms | 0.35 ms |
+| MCP, JSON-RPC in process | none | 500 | 1.76 ms | 2.45 ms | 32.99 ms |
+| Gateway | C: (NVMe SSD) | 500 | 3.25 ms | 4.95 ms | 6.86 ms |
+| MCP, JSON-RPC in process | C: (NVMe SSD) | 500 | 6.13 ms | 7.98 ms | 9.58 ms |
+| Gateway | D: (hard disk) | 150 | 47.98 ms | 67.01 ms | 188.94 ms |
+| MCP, JSON-RPC in process | D: (hard disk) | 150 | 55.36 ms | 67.06 ms | 155.85 ms |
+
+Most of the time is the two disk syncs per call, so keep the log on an SSD. The stdio pipe and a real
+agent are not included.
+
+### Post-review fixes (Layer 5, round 1)
+
+All ten findings in `REVIEW_layer5.md` were fixed; its last table lists how. The decisions above describe the
+code after the fixes. Medians without a disk and on the SSD were higher than in the single run before the
+fixes (for example 2.41 to 3.25 ms for the gateway on the SSD). With one run each, noise is not ruled out.
+
+### Post-review fixes (Layer 5, round 2)
+
+- R2-L1 (Layer 5): `to_payload` accepts any mapping, so a check can log the call it sees.
+- R2-L2 (Layer 5): a `TaskContract` can be copied and pickled again; its positions are still read-only.
+- R2-L3 (Layer 5): `close()` refuses waiting calls, as described above.
+- R2-L4 (Layer 5): an interruption while a call is being logged also closes the gateway, and the call gets a
+  `cancelled` outcome if its first entry was written.
+- R2-L5 (Layer 5): signals end the command-line server, as described above.
+
+### After verification (Layer 5)
+
+- The simulator has no gripper state, so a gripper call answered "sent" shows only that the driver
+  accepted it, not that anything opened or closed. Found by the independent verifier.

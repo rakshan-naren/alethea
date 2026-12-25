@@ -689,3 +689,102 @@ From `REVIEW_layer3.md`, which has the full table:
 - R3-M1: any motor fault bit refuses motion, naming the joint and fault. New tag P19.
 - R3-L1: Ctrl+C while a target is being sent latches and stops, then re-raises.
 - R3-L2: tests added for the two unprotected guards; each mutation now fails a test.
+
+## Layer 4: black-box log
+
+- Canonical form is sorted keys, no whitespace, UTF-8, NaN and infinity refused. Each line must
+  match its canonical form byte for byte, so spacing edits and repeated keys are caught too.
+- Floats use Python's shortest exact form, so the same value always gives the same bytes. `None` is
+  stored as `null` and never becomes a number.
+- Payloads must be dicts with string keys, 64-bit integers and at most 32 levels, because anything
+  else could be changed or refused when read back. The whole entry is checked before any write.
+- `to_payload` converts `Command`, `Decision` and `RobotState`; `append` does not do it by itself, so
+  an unexpected object is an error rather than a guess.
+- The reported index is the position in the file, from 0. An entry edited and given a fresh hash is
+  consistent with itself, so the break shows at the entry after it (or at the head, if it is last).
+- **Truncation anchor:** removing whole entries from the end leaves a valid, shorter chain, so the
+  log alone cannot show it. `<path>.head` holds the entry count and last hash. If it is missing,
+  `verify` still passes intact entries but says the end is not anchored, and resuming is refused
+  (unless the log was emptied too: that looks like a new log and opens without a note).
+- **Limit: the hash has no key.** Someone who can change both the log and its head can make any
+  consistent change that verifies, from cutting the last entries to a whole new history, and deleting all the files leaves no trace. Keeping a copy of the head
+  elsewhere and passing it as `expected_head` (CLI: `--expected-head COUNT:HASH`) catches this.
+  `python -m blindspot.log head <path>` prints that value, and refuses for a broken log.
+- Changed from the plan: the head is overwritten in place, not swapped by renaming, because renaming
+  fails on Windows while a reader has the file open.
+- Changed from the plan: the head is forced to disk on open, on close and every 100 entries
+  (`HEAD_SYNC_EVERY`), not on every append. The spec asks for fsync of the log, and syncing both
+  files every time doubled the cost. After a power cut the head can lag by up to 100 entries.
+- **Limit: entries past the head are not anchored.** If the log runs past its head, entries there may
+  have been cut off, or forged and added by someone who can write only the log file (the hash has no
+  key, so anyone can compute a valid next entry). A crash leaves the same state, so `verify` keeps
+  `ok=True` but gives `anchored=False` and the number of entries affected, and the CLI warns. A
+  check made while a writer is appending can briefly show this too.
+- **Limit: a log cut back to exactly its old head looks complete.** `anchored=False` needs at least one
+  entry past the head to be left. After a power cut, someone could remove all of them (up to 100; one
+  per program crash in a row) and `verify` would say intact and anchored. Only `expected_head` shows it.
+- An empty log with a 0-byte head passes with `anchored=False` and can be opened, because a crash while
+  creating a log leaves exactly that. Emptying both files looks the same; `expected_head` catches it. A
+  0-byte head next to a log with entries is still `bad_head`.
+- Reopening such a log is allowed, for crash recovery, but first appends a `note` entry with the
+  first unanchored index and the count. It is written before the head catches up, so the gap stays on
+  record.
+- The head is one 86-byte overwrite inside a single disk sector, so a power cut should leave the old
+  or the new version, not a mix. This is an assumption about the disk and was not tested. A power cut
+  during the very first open could also leave a zero-filled head beside an empty log: that path then
+  stays unusable until its files are removed, but nothing had been recorded in it. If a head is
+  damaged anyway, the log reports `bad_head` and cannot be resumed; its entries can still be read.
+- **Crashes:** a failed write is cut back to the previous size. If that also fails, or a crash leaves
+  a partial last line, verification fails and the log cannot be resumed. There is no repair option,
+  because a broken log is evidence; keep it and start a new file.
+- One writer per log, held by an OS lock on `<path>.lock` that is released if the process dies. The
+  file size is checked before each append. An outside edit that keeps the size is found only by
+  `verify`.
+- `verify` reads the whole file into memory; fine for the sizes expected here.
+- **Append time, measured with `scripts/measure_log_overhead.py`** (419-byte entries, one fsync each):
+
+  | Disk | Appends | Median | p95 | p99 | Max | Over 5 ms |
+  |---|---|---|---|---|---|---|
+  | C: (NVMe SSD), run 1 | 2000 | 1.43 ms | 2.81 ms | 3.41 ms | 5.31 ms | 0.05% |
+  | C: (NVMe SSD), run 2 | 2000 | 1.44 ms | 2.84 ms | 3.44 ms | 7.46 ms | 0.10% |
+  | C: (NVMe SSD), run 3 | 2000 | 1.35 ms | 2.76 ms | 3.44 ms | 8.56 ms | 0.10% |
+  | D: (hard disk, holds this repo) | 1000 | 22.84 ms | 34.05 ms | 77.28 ms | 127.47 ms | 100% |
+
+  Measured after the round 2 fixes, so they include the head sync every 100 entries. The SSD runs
+  before those fixes were slower (medians 1.59 to 1.98 ms, 0.65% to 1.85% over 5 ms). The fixes only
+  add work, so that difference is variation between runs, not an improvement.
+
+  The independent verifier's two SSD runs had medians of 1.07 and 1.08 ms, with 0.10% and 5.35% of
+  appends over 5 ms (cause of the second not known), and 22.83 ms on the hard disk.
+
+  The 5 ms target is met on the SSD for the typical append, though not for every one. It is **missed
+  on the hard disk**, where each fsync waits for the disk to turn. Logs should be written to an SSD.
+  The first version, which synced both files, had a median of 56 ms on the hard disk (one run).
+
+### Post-review fixes (Layer 4, round 1)
+
+- R4-M1: the log and then the head are forced to disk when a log is opened, so a power cut
+  after opening should not leave an empty head (one during opening still can). On Linux and macOS the folder is synced too; that code,
+  like the `fcntl` lock, has not been run, because this machine is Windows.
+- R4-M2: `anchored` is True only if a head covers the last entry; resuming past the head leaves a note.
+- R4-L1: null bytes in a path, an invalid expected head, an unreadable head file, a huge clock value
+  and a failed sync on close now give a result or a `LogError`.
+- R4-L2: new `head` command; `--expected-head` also accepts the text stored in the `.head` file.
+- R4-L3: a test for each of the five behaviours that could be removed unnoticed.
+- The append path did the same disk work after this round, so times were not measured again until
+  round 2.
+
+### Post-review fixes (Layer 4, round 2)
+
+- R2-M1 (Layer 4): two empty files count as an interrupted creation, not a broken log. A new log's head
+  is now filled before the first disk sync, which shortens the time it is empty.
+- R2-M2 (Layer 4): the head is synced every 100 entries, and the remaining limit is stated above.
+- R2-L1 (Layer 4): the head is updated before the size, so Ctrl+C in between makes the next append be
+  refused instead of reusing an index.
+- R2-L2 (Layer 4): an exception from the clock becomes a `LogPayloadError`.
+
+### Post-review fixes (Layer 4, round 3)
+
+- R3-L1 and R3-L2 (Layer 4): wording only. The limits above now also cover small consistent changes
+  to both files, several crashes in a row, an emptied log with a deleted head, and a zero-filled
+  head after a power cut during creation.

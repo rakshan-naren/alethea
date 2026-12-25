@@ -6,11 +6,11 @@ what an agent *claims* it did and what actually happened in the physical world, 
 an intent firewall, a reality witness (camera vs. claimed state), a drift sentinel,
 and a hash-chained audit log.
 
-## Current scope: Layers 1-3 (Foundations, Simulation, Robot drivers)
+## Current scope: Layers 1-4 (Foundations, Simulation, Robot drivers, Black-box log)
 
-This repository currently implements **Layers 1 to 3**. It still contains no
-intent firewall, no reality witness, no drift sentinel (MCUSUM), and no hash-chained
-log -- those are later layers.
+This repository currently implements **Layers 1 to 4**. It still contains no
+intent firewall, no reality witness and no drift sentinel (MCUSUM) -- those are later
+layers. Nothing writes to the black-box log automatically yet.
 
 ### Layer 1 -- Foundations
 
@@ -75,6 +75,40 @@ command is sent, which does not mean the arm has arrived.
 
 **Warning:** the arm may drop when motor power is cut (`disable()` or power-off) and may
 sink after `stop()`. Call `rest()` first, or support the arm.
+
+### Layer 4 -- Black-box log
+
+`blindspot/log/` is an append-only log in which each entry holds the hash of the one
+before it, so changes to past entries can be detected.
+
+```python
+from blindspot.log import BlackBoxLog, to_payload, verify
+
+with BlackBoxLog("run.jsonl") as log:
+    log.append("command", {"command": to_payload(command)})  # None stays None
+
+result = verify("run.jsonl")  # .ok, .first_broken_index, .reason, .anchored
+```
+
+```sh
+python -m blindspot.log verify run.jsonl   # exit code 0 ok, 1 broken, 2 usage or file error
+python -m blindspot.log head run.jsonl     # prints COUNT:HASH; keep a copy elsewhere
+python -m blindspot.log verify run.jsonl --expected-head COUNT:HASH
+```
+
+- **Detected:** edited, deleted, reordered, inserted or cut-off entries, with the position
+  of the first break. Finding entries cut from the end needs `run.jsonl.head`, so keep it
+  with the log.
+- **Not detected without `--expected-head`:** any consistent change to both the log
+  and its head file (cutting the end, rewriting, emptying), because the hash has no secret key. Also, after a power cut the head
+  file can be up to 100 entries old, and a log cut back to exactly that point looks intact.
+- **Warned about, not failed:** entries past the head file, which a crash can leave but an
+  attacker can also add. Reopening the log records them in a note.
+- A broken log cannot be continued or repaired. Keep it as evidence and start a new file.
+- **Append time:** the target is under 5 ms. On the development machine the median was
+  1.1 to 2.0 ms on the SSD across eight runs (0.05% to 5.35% of appends took longer than 5 ms)
+  and 22.8 ms on the hard disk, where **the target is missed**. Write logs to an SSD. To measure yours:
+  `python scripts/measure_log_overhead.py --dir FOLDER`.
 
 See `DECISIONS.md` for a running log of design choices made while building each layer.
 

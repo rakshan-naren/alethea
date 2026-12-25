@@ -85,3 +85,21 @@ a live silent-failure counter per row, and the response shown in words. Always l
 
 Policy tests: every row of the table, failed re-check, no measurement, failed or refused reference and rest moves, log failure at each step, failing notifier, no agent command during a halt, resume, replay against drift, no false halt in normal work,
 strict contract settings, thread safety. Mutations are used to check that the tests catch the errors that matter.
+
+## Amendment 1, after the first results and review round 1
+
+Committed before the changes were built or run. The first results (seed 10000: all criteria met; seeds 10001 to 10100: 100 of 100 for each) stay recorded in DECISIONS.md.
+The criteria, the predicted range (trial 4 to 6), noise, drift, faults, calibration and re-check limits are unchanged.
+
+| Change | Reason (review finding, not a score) |
+|---|---|
+| The operator is notified of every pause and its result, not only of a halt | An alarm whose re-check passes was only in the log (M1) |
+| After a passed re-check, the agent's next move or gripper command is always held once, with the reason. Only a `read_state` or `get_task` after that lets it go on | The agent's routine reading cleared the lock before it was told anything (M1) |
+| The third alarm within 20 measured trials halts, whatever its re-check says | A fault on every second trial gave pauses without end (M1) |
+| The camera rule for a spoof also needs the claim and the camera to differ by more than the tolerance | An arm that honestly reports stopping 1.05 mm short was called a liar (M3) |
+| If a call cannot be logged at all, the operator is told and the gateway closes | The README promised it, the code did not do it (M4) |
+| A failed move to `home` is a medium risk, like any other failed move without a measurement | It was treated as low (L1) |
+
+M2 is a limit, not a fix: the PiPER driver stamps readings with the computer's clock when they are read, so old data looks new and the timestamp rule cannot see a replay there. The camera rule still can. It gets an `UNVERIFIED` tag and a plain statement.
+
+**Runs:** the published files have to come from the final code, so demo seed 10000 is run a second time. The repeat runs use fresh seeds **10101 to 10200**, once. Both the first and the second results are reported.

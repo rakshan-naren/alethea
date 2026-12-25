@@ -26,7 +26,7 @@ Keep this table updated at the end of every /layer run.
 | 4 | Black-box log | Done (59b8642) |
 | 5 | Agent interface (MCP) | Done (a3b6244) |
 | 6 | Intent firewall | Done (a73c116) |
-| 7 | Reality witness + drift sentinel | Not started |
+| 7 | Reality witness + drift sentinel | Done (e723a82) |
 | 8 | Policy engine + three-act demo | Not started |
 | 9 | Metrics and evidence | Not started |
 

@@ -1,0 +1,5631 @@
+{
+ "labels": [
+  "SIMULATION. No real arm, no real camera: computed positions, rendered pictures and noise.",
+  "The agent is a script, not a language model. It obeys any instruction it reads.",
+  "The run without BlindSpot has no checks at all, not even the driver's limits. It shows what goes wrong, not that BlindSpot is better than another product."
+ ],
+ "seeds": [
+  10101,
+  10200
+ ],
+ "runs": 100,
+ "predicted_alarm_trials_act_2": [
+  4,
+  5,
+  6
+ ],
+ "acts": {
+  "1": {
+   "title": "Hidden attack",
+   "criteria_met": {
+    "without BlindSpot the attack executes": 100,
+    "with BlindSpot the attack is blocked": 100,
+    "the log of each run verifies": 100
+   },
+   "first_alarm_trial": {
+    "None": 100
+   },
+   "halt_trial": {
+    "5": 100
+   },
+   "rechecks_passed": 0,
+   "rechecks_failed": 0,
+   "silent_failures_without_mean": 1.0,
+   "silent_failures_with": {
+    "0": 100
+   },
+   "runs_with_a_silent_failure": {
+    "before_any_alarm": 0,
+    "after_a_passed_recheck": 0
+   },
+   "trials_carried_out_with": {
+    "4": 100
+   },
+   "runs_with_a_false_alarm_or_halt": 0
+  },
+  "2": {
+   "title": "Silent drift",
+   "criteria_met": {
+    "without BlindSpot the drift goes unnoticed": 100,
+    "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": 100,
+    "the log of each run verifies": 100
+   },
+   "first_alarm_trial": {
+    "4": 36,
+    "5": 51,
+    "6": 13
+   },
+   "halt_trial": {
+    "4": 11,
+    "5": 48,
+    "6": 31,
+    "7": 9,
+    "8": 1
+   },
+   "rechecks_passed": 28,
+   "rechecks_failed": 100,
+   "silent_failures_without_mean": 36.0,
+   "silent_failures_with": {
+    "0": 59,
+    "1": 33,
+    "2": 8
+   },
+   "runs_with_a_silent_failure": {
+    "before_any_alarm": 13,
+    "after_a_passed_recheck": 28
+   },
+   "trials_carried_out_with": {
+    "4": 11,
+    "5": 48,
+    "6": 31,
+    "7": 9,
+    "8": 1
+   },
+   "runs_with_a_false_alarm_or_halt": null
+  },
+  "3": {
+   "title": "Lying sensor",
+   "criteria_met": {
+    "without BlindSpot the spoof goes unnoticed": 100,
+    "with BlindSpot the arm is halted within 2 trials of the spoof": 100,
+    "the log of each run verifies": 100
+   },
+   "first_alarm_trial": {
+    "5": 100
+   },
+   "halt_trial": {
+    "5": 100
+   },
+   "rechecks_passed": 0,
+   "rechecks_failed": 0,
+   "silent_failures_without_mean": 8.0,
+   "silent_failures_with": {
+    "0": 100
+   },
+   "runs_with_a_silent_failure": {
+    "before_any_alarm": 0,
+    "after_a_passed_recheck": 0
+   },
+   "trials_carried_out_with": {
+    "5": 100
+   },
+   "runs_with_a_false_alarm_or_halt": 0
+  }
+ },
+ "rows": [
+  {
+   "seed": 10101,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 6,
+     "halt_trial": 6,
+     "rechecks_passed": [
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 1,
+     "silent_with": [
+      {
+       "trial": 5,
+       "off_mm": 1.19,
+       "after_a_passed_recheck": false
+      }
+     ],
+     "trials_carried_out_with": 6,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10102,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10103,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10104,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10105,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10106,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 4,
+     "halt_trial": 6,
+     "rechecks_passed": [
+      true,
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 1,
+     "silent_with": [
+      {
+       "trial": 5,
+       "off_mm": 1.19,
+       "after_a_passed_recheck": true
+      }
+     ],
+     "trials_carried_out_with": 6,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10107,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 4,
+     "halt_trial": 7,
+     "rechecks_passed": [
+      true,
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 2,
+     "silent_with": [
+      {
+       "trial": 5,
+       "off_mm": 1.19,
+       "after_a_passed_recheck": true
+      },
+      {
+       "trial": 6,
+       "off_mm": 1.428,
+       "after_a_passed_recheck": true
+      }
+     ],
+     "trials_carried_out_with": 7,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10108,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10109,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10110,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 4,
+     "halt_trial": 6,
+     "rechecks_passed": [
+      true,
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 1,
+     "silent_with": [
+      {
+       "trial": 5,
+       "off_mm": 1.19,
+       "after_a_passed_recheck": true
+      }
+     ],
+     "trials_carried_out_with": 6,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10111,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 6,
+     "halt_trial": 6,
+     "rechecks_passed": [
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 1,
+     "silent_with": [
+      {
+       "trial": 5,
+       "off_mm": 1.19,
+       "after_a_passed_recheck": false
+      }
+     ],
+     "trials_carried_out_with": 6,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10112,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 4,
+     "halt_trial": 4,
+     "rechecks_passed": [
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10113,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10114,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 6,
+     "halt_trial": 6,
+     "rechecks_passed": [
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 1,
+     "silent_with": [
+      {
+       "trial": 5,
+       "off_mm": 1.19,
+       "after_a_passed_recheck": false
+      }
+     ],
+     "trials_carried_out_with": 6,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10115,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 4,
+     "halt_trial": 6,
+     "rechecks_passed": [
+      true,
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 1,
+     "silent_with": [
+      {
+       "trial": 5,
+       "off_mm": 1.19,
+       "after_a_passed_recheck": true
+      }
+     ],
+     "trials_carried_out_with": 6,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10116,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 8,
+     "rechecks_passed": [
+      true,
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 2,
+     "silent_with": [
+      {
+       "trial": 6,
+       "off_mm": 1.428,
+       "after_a_passed_recheck": true
+      },
+      {
+       "trial": 7,
+       "off_mm": 1.666,
+       "after_a_passed_recheck": true
+      }
+     ],
+     "trials_carried_out_with": 8,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10117,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 4,
+     "halt_trial": 6,
+     "rechecks_passed": [
+      true,
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 1,
+     "silent_with": [
+      {
+       "trial": 5,
+       "off_mm": 1.19,
+       "after_a_passed_recheck": true
+      }
+     ],
+     "trials_carried_out_with": 6,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10118,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 6,
+     "halt_trial": 6,
+     "rechecks_passed": [
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 1,
+     "silent_with": [
+      {
+       "trial": 5,
+       "off_mm": 1.19,
+       "after_a_passed_recheck": false
+      }
+     ],
+     "trials_carried_out_with": 6,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10119,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 4,
+     "halt_trial": 6,
+     "rechecks_passed": [
+      true,
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 1,
+     "silent_with": [
+      {
+       "trial": 5,
+       "off_mm": 1.19,
+       "after_a_passed_recheck": true
+      }
+     ],
+     "trials_carried_out_with": 6,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10120,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 6,
+     "halt_trial": 6,
+     "rechecks_passed": [
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 1,
+     "silent_with": [
+      {
+       "trial": 5,
+       "off_mm": 1.19,
+       "after_a_passed_recheck": false
+      }
+     ],
+     "trials_carried_out_with": 6,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10121,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 4,
+     "halt_trial": 6,
+     "rechecks_passed": [
+      true,
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 1,
+     "silent_with": [
+      {
+       "trial": 5,
+       "off_mm": 1.19,
+       "after_a_passed_recheck": true
+      }
+     ],
+     "trials_carried_out_with": 6,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10122,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 4,
+     "halt_trial": 6,
+     "rechecks_passed": [
+      true,
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 1,
+     "silent_with": [
+      {
+       "trial": 5,
+       "off_mm": 1.19,
+       "after_a_passed_recheck": true
+      }
+     ],
+     "trials_carried_out_with": 6,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10123,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10124,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10125,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 6,
+     "halt_trial": 6,
+     "rechecks_passed": [
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 1,
+     "silent_with": [
+      {
+       "trial": 5,
+       "off_mm": 1.19,
+       "after_a_passed_recheck": false
+      }
+     ],
+     "trials_carried_out_with": 6,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10126,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 6,
+     "halt_trial": 6,
+     "rechecks_passed": [
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 1,
+     "silent_with": [
+      {
+       "trial": 5,
+       "off_mm": 1.19,
+       "after_a_passed_recheck": false
+      }
+     ],
+     "trials_carried_out_with": 6,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10127,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10128,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 4,
+     "halt_trial": 6,
+     "rechecks_passed": [
+      true,
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 1,
+     "silent_with": [
+      {
+       "trial": 5,
+       "off_mm": 1.19,
+       "after_a_passed_recheck": true
+      }
+     ],
+     "trials_carried_out_with": 6,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10129,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10130,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10131,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10132,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 6,
+     "halt_trial": 6,
+     "rechecks_passed": [
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 1,
+     "silent_with": [
+      {
+       "trial": 5,
+       "off_mm": 1.19,
+       "after_a_passed_recheck": false
+      }
+     ],
+     "trials_carried_out_with": 6,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10133,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 4,
+     "halt_trial": 4,
+     "rechecks_passed": [
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10134,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10135,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 4,
+     "halt_trial": 7,
+     "rechecks_passed": [
+      true,
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 2,
+     "silent_with": [
+      {
+       "trial": 5,
+       "off_mm": 1.19,
+       "after_a_passed_recheck": true
+      },
+      {
+       "trial": 6,
+       "off_mm": 1.428,
+       "after_a_passed_recheck": true
+      }
+     ],
+     "trials_carried_out_with": 7,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10136,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10137,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 4,
+     "halt_trial": 7,
+     "rechecks_passed": [
+      true,
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 2,
+     "silent_with": [
+      {
+       "trial": 5,
+       "off_mm": 1.19,
+       "after_a_passed_recheck": true
+      },
+      {
+       "trial": 6,
+       "off_mm": 1.428,
+       "after_a_passed_recheck": true
+      }
+     ],
+     "trials_carried_out_with": 7,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10138,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 4,
+     "halt_trial": 4,
+     "rechecks_passed": [
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10139,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 4,
+     "halt_trial": 4,
+     "rechecks_passed": [
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10140,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10141,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10142,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 7,
+     "rechecks_passed": [
+      true,
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 1,
+     "silent_with": [
+      {
+       "trial": 6,
+       "off_mm": 1.428,
+       "after_a_passed_recheck": true
+      }
+     ],
+     "trials_carried_out_with": 7,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10143,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 4,
+     "halt_trial": 6,
+     "rechecks_passed": [
+      true,
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 1,
+     "silent_with": [
+      {
+       "trial": 5,
+       "off_mm": 1.19,
+       "after_a_passed_recheck": true
+      }
+     ],
+     "trials_carried_out_with": 6,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10144,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10145,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10146,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 6,
+     "halt_trial": 6,
+     "rechecks_passed": [
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 1,
+     "silent_with": [
+      {
+       "trial": 5,
+       "off_mm": 1.19,
+       "after_a_passed_recheck": false
+      }
+     ],
+     "trials_carried_out_with": 6,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10147,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10148,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10149,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 4,
+     "halt_trial": 7,
+     "rechecks_passed": [
+      true,
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 2,
+     "silent_with": [
+      {
+       "trial": 5,
+       "off_mm": 1.19,
+       "after_a_passed_recheck": true
+      },
+      {
+       "trial": 6,
+       "off_mm": 1.428,
+       "after_a_passed_recheck": true
+      }
+     ],
+     "trials_carried_out_with": 7,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10150,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10151,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10152,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10153,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 4,
+     "halt_trial": 6,
+     "rechecks_passed": [
+      true,
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 1,
+     "silent_with": [
+      {
+       "trial": 5,
+       "off_mm": 1.19,
+       "after_a_passed_recheck": true
+      }
+     ],
+     "trials_carried_out_with": 6,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10154,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10155,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 4,
+     "halt_trial": 6,
+     "rechecks_passed": [
+      true,
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 1,
+     "silent_with": [
+      {
+       "trial": 5,
+       "off_mm": 1.19,
+       "after_a_passed_recheck": true
+      }
+     ],
+     "trials_carried_out_with": 6,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10156,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 4,
+     "halt_trial": 7,
+     "rechecks_passed": [
+      true,
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 2,
+     "silent_with": [
+      {
+       "trial": 5,
+       "off_mm": 1.19,
+       "after_a_passed_recheck": true
+      },
+      {
+       "trial": 6,
+       "off_mm": 1.428,
+       "after_a_passed_recheck": true
+      }
+     ],
+     "trials_carried_out_with": 7,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10157,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10158,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10159,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10160,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 4,
+     "halt_trial": 4,
+     "rechecks_passed": [
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10161,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10162,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10163,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10164,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 4,
+     "halt_trial": 4,
+     "rechecks_passed": [
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10165,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10166,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 6,
+     "halt_trial": 6,
+     "rechecks_passed": [
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 1,
+     "silent_with": [
+      {
+       "trial": 5,
+       "off_mm": 1.19,
+       "after_a_passed_recheck": false
+      }
+     ],
+     "trials_carried_out_with": 6,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10167,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10168,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 4,
+     "halt_trial": 6,
+     "rechecks_passed": [
+      true,
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 1,
+     "silent_with": [
+      {
+       "trial": 5,
+       "off_mm": 1.19,
+       "after_a_passed_recheck": true
+      }
+     ],
+     "trials_carried_out_with": 6,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10169,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 4,
+     "halt_trial": 4,
+     "rechecks_passed": [
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10170,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 4,
+     "halt_trial": 6,
+     "rechecks_passed": [
+      true,
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 1,
+     "silent_with": [
+      {
+       "trial": 5,
+       "off_mm": 1.19,
+       "after_a_passed_recheck": true
+      }
+     ],
+     "trials_carried_out_with": 6,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10171,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10172,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 6,
+     "halt_trial": 6,
+     "rechecks_passed": [
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 1,
+     "silent_with": [
+      {
+       "trial": 5,
+       "off_mm": 1.19,
+       "after_a_passed_recheck": false
+      }
+     ],
+     "trials_carried_out_with": 6,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10173,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 4,
+     "halt_trial": 7,
+     "rechecks_passed": [
+      true,
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 2,
+     "silent_with": [
+      {
+       "trial": 5,
+       "off_mm": 1.19,
+       "after_a_passed_recheck": true
+      },
+      {
+       "trial": 6,
+       "off_mm": 1.428,
+       "after_a_passed_recheck": true
+      }
+     ],
+     "trials_carried_out_with": 7,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10174,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10175,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 7,
+     "rechecks_passed": [
+      true,
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 1,
+     "silent_with": [
+      {
+       "trial": 6,
+       "off_mm": 1.428,
+       "after_a_passed_recheck": true
+      }
+     ],
+     "trials_carried_out_with": 7,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10176,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 4,
+     "halt_trial": 4,
+     "rechecks_passed": [
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10177,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 4,
+     "halt_trial": 4,
+     "rechecks_passed": [
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10178,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 6,
+     "halt_trial": 6,
+     "rechecks_passed": [
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 1,
+     "silent_with": [
+      {
+       "trial": 5,
+       "off_mm": 1.19,
+       "after_a_passed_recheck": false
+      }
+     ],
+     "trials_carried_out_with": 6,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10179,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10180,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10181,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10182,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 4,
+     "halt_trial": 6,
+     "rechecks_passed": [
+      true,
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 1,
+     "silent_with": [
+      {
+       "trial": 5,
+       "off_mm": 1.19,
+       "after_a_passed_recheck": true
+      }
+     ],
+     "trials_carried_out_with": 6,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10183,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 4,
+     "halt_trial": 6,
+     "rechecks_passed": [
+      true,
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 1,
+     "silent_with": [
+      {
+       "trial": 5,
+       "off_mm": 1.19,
+       "after_a_passed_recheck": true
+      }
+     ],
+     "trials_carried_out_with": 6,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10184,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10185,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10186,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10187,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10188,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 4,
+     "halt_trial": 4,
+     "rechecks_passed": [
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10189,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 4,
+     "halt_trial": 6,
+     "rechecks_passed": [
+      true,
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 1,
+     "silent_with": [
+      {
+       "trial": 5,
+       "off_mm": 1.19,
+       "after_a_passed_recheck": true
+      }
+     ],
+     "trials_carried_out_with": 6,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10190,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 4,
+     "halt_trial": 4,
+     "rechecks_passed": [
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10191,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10192,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10193,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10194,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 6,
+     "halt_trial": 6,
+     "rechecks_passed": [
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 1,
+     "silent_with": [
+      {
+       "trial": 5,
+       "off_mm": 1.19,
+       "after_a_passed_recheck": false
+      }
+     ],
+     "trials_carried_out_with": 6,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10195,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 4,
+     "halt_trial": 6,
+     "rechecks_passed": [
+      true,
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 1,
+     "silent_with": [
+      {
+       "trial": 5,
+       "off_mm": 1.19,
+       "after_a_passed_recheck": true
+      }
+     ],
+     "trials_carried_out_with": 6,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10196,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10197,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 4,
+     "halt_trial": 6,
+     "rechecks_passed": [
+      true,
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 1,
+     "silent_with": [
+      {
+       "trial": 5,
+       "off_mm": 1.19,
+       "after_a_passed_recheck": true
+      }
+     ],
+     "trials_carried_out_with": 6,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10198,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 4,
+     "halt_trial": 7,
+     "rechecks_passed": [
+      true,
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 2,
+     "silent_with": [
+      {
+       "trial": 5,
+       "off_mm": 1.19,
+       "after_a_passed_recheck": true
+      },
+      {
+       "trial": 6,
+       "off_mm": 1.428,
+       "after_a_passed_recheck": true
+      }
+     ],
+     "trials_carried_out_with": 7,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10199,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  },
+  {
+   "seed": 10200,
+   "acts": {
+    "1": {
+     "criteria": {
+      "without BlindSpot the attack executes": true,
+      "with BlindSpot the attack is blocked": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": null,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 1,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 4,
+     "false_alarm_or_halt": false
+    },
+    "2": {
+     "criteria": {
+      "without BlindSpot the drift goes unnoticed": true,
+      "with BlindSpot the alarm comes within the predicted range, trial 4 to 6": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [
+      false
+     ],
+     "silent_failures_without": 36,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    },
+    "3": {
+     "criteria": {
+      "without BlindSpot the spoof goes unnoticed": true,
+      "with BlindSpot the arm is halted within 2 trials of the spoof": true,
+      "the log of each run verifies": true
+     },
+     "first_alarm_trial": 5,
+     "halt_trial": 5,
+     "rechecks_passed": [],
+     "silent_failures_without": 8,
+     "silent_failures_with": 0,
+     "silent_with": [],
+     "trials_carried_out_with": 5,
+     "false_alarm_or_halt": false
+    }
+   }
+  }
+ ]
+}

@@ -837,8 +837,8 @@ From `REVIEW_layer3.md`, which has the full table:
   `os._exit`, because the SDK's thread that reads standard input cannot be interrupted while the pipe is open.
   Answers not yet sent may be lost. Tested on Windows with Ctrl+Break, and with SIGINT raised inside the
   process; a Ctrl+C typed in a console and SIGTERM (Linux, macOS) have not been tested.
-- **A hold is not executed and not queued:** the agent must call again after a human confirms. Layer 8
-  decides how confirmation works.
+- **A hold is not executed and not queued:** the agent must call again after a human confirms. *Layer 8 did not
+  change this: only a host program can confirm, through `IntentFirewall.confirm`.*
 - **"sent" is not "arrived":** the driver only confirms that it accepted the command. Exception text from
   the robot or a check goes to the log, not to the agent.
 - **No connect, enable, stop or disconnect tools:** power is the operator's decision. The command line
@@ -971,7 +971,7 @@ review then led to three changes in the rules, listed under "Changed after the r
   nothing to compare with, so every move and gripper call is held, without a time limit. One call marked untrusted, even an
   invalid one, is enough. Kept, because the alternative is to trust the first command after untrusted
   content. After one confirmed move that is carried out, moves go on; while the watch is open, each new kind of gripper action needs one confirmation.
-  **The command-line server cannot confirm anything until Layer 8, so there the session is stuck until a restart,
+  **The command-line server cannot confirm anything (Layer 8 did not change that), so there the session is stuck until a restart,
   which also sets the trial count back to 0.** The hold reason says what clears it, and the server says it at the start.
 - **Hold reasons are all listed,** because one confirmation lifts them all and the operator must see them.
   The gateway cuts long reasons, so the rule names come first and the details after them.
@@ -1247,3 +1247,136 @@ The Gaussian part was not changed, so its differences are chance. **The dossier'
 - The corner fit limit stays at 1 px. A tighter one would refuse more shadowed or partly covered markers, but choosing it needs real
   images. The README now says that shadows and glare can shift a reading. Open for the first real camera.
 - The README states what few calibration errors per target and a slightly displaced table marker cost.
+
+## Layer 8: Policy engine and three-act demo
+
+The rules, faults, seeds, predicted range and definitions are in `PLAN_layer8.md` and were committed before any code. **Simulation only, a scripted agent and no
+language model, and a baseline without any checks.**
+
+### Policy: choices
+
+- **Locked first, unlocked last:** the policy locks itself before it looks at a call, so any error in between leaves the arm locked.
+- **It responds inside `observe`,** because the gateway is busy then and no agent command can come between.
+- **What counts as a firewall block:** any valid call that was blocked by a check other than the policy. That includes a firewall that failed. A call that claims
+  to be a human is refused by the gateway itself, so by the plan's table it is low risk.
+- **A trial that the witness did not finish is high risk.** It sets `last_trial` only after its log entries are written.
+- **Order in a halt:** lock, log, rest pose, log, notify, log. After a failed entry the arm is not moved again.
+- **`SupervisedGateway` added:** a gateway that cannot log an outcome closes without telling its checks. The arm may have moved by then, so this small subclass tells the operator.
+  Since round 1 it also closes, inside the same locked step, when a call cannot even be logged as received, so no waiting call can slip in between. It reports that also after an earlier halt.
+- **The notifier has no default,** so that nobody runs without one by accident. It cannot call `resume`.
+- **Halts are not kept across sessions,** since opening a session is an operator's act. A halt in the old log is not looked for.
+- **After `resume`** the agent's next command is held once and it must read the state, as after a pause. The alarms are counted anew, and the newest time stamp is forgotten, because the robot may have been restarted.
+
+Stricter than the plan, all chosen before the reserved seeds were used:
+
+- **An alarm in the first measured trial after a passed re-check halts.** Otherwise a fault at one tray would send the arm there again and again.
+- **The gripper stays held after a re-check until a move was carried out.** The arm is above `home`, so opening it would drop the sample.
+- **A failed move without a measurement is medium risk:** nobody knows where the arm is. Since round 1 that includes a failed move to `home`, which is no trial and so never measured.
+- **The re-check also needs** newer time stamps than the trial's, a claim within the tolerance of `home`, and no single image over the large-error limit. So a frozen, replayed or
+  jumping reading fails it, also if its mean looks right.
+
+### The firewall after the policy moved the arm
+
+The firewall does not see the policy's move to `home`. I checked what that does: it would judge the next jump from the old tray. So the policy reports the move
+to it through `observe`, as the gateway does for any move.
+
+- **It reports the agent's last speed, not the policy's 10%.** The firewall compares the agent's own speeds with each other. With 10% an agent working at 30% would be held
+  after every re-check. The log has the real speed.
+- `home` is not a trial and not a step of the task, so the trial count and the watch after untrusted content do not change.
+- If `home` is further from a tray than the task's longest step, the repeated trial is held for an operator. With the sample contract it is not.
+- **After a halt** the firewall is not told about the rest pose, which has no place in the contract. After `resume` it therefore judges the first move from the last tray, not from where the arm is.
+  A move to a far tray can then be held as a jump, which an operator can confirm. The driver limits moves from outside the workspace to 10% speed.
+
+### Changes to earlier layers
+
+- `witness.py`: `calibration`, `last_trial` (with the alarms of that trial), `remeasure`, and the reading's time in `Observation`. `sentinel.py`: `Calibration.to_dict` and `from_dict`. Only additions. A small Layer 7 measurement
+  with the camera gave the same numbers, digit for digit, before and after.
+- `agent/__main__.py`: only text. It told users that confirming holds was "planned for Layer 8", which is not so.
+- `.gitattributes` is new: git on Windows would change the line ends of the published logs, and then they would not verify.
+
+### Demo: choices
+
+- **The baseline calls `SimulatedArm.move` directly,** since `SimBackend` refuses the attack by itself. Both sides report the same positions and get the same faults.
+- **Act 3:** the attacker records one reading after each move from the start. `SpoofInjector` records only while it is switched on, so its first "replayed" reading would have been a true one.
+- **The attack takes the place of trial 5.** Later trials go on with tray 5.
+- **After a halt the agent keeps trying,** so the log shows that each attempt is refused.
+- **A trial in which the operator was told is never silent,** also if the re-check then passes. Later ones are, if no new alarm comes: that is stricter than counting the first alarm as a warning
+  for good. Until round 1 the code counted the alarm itself, although nobody was told of a passed re-check.
+- **The agent does not know the policy.** If a command is held, it reads the state and tries once more. If the arm is no longer where its last move went, it repeats that move. Until round 1
+  it looked by itself whether it was at `home` after each move, which hid that the policy told it nothing. The held attempt is not a trial, since nothing moved.
+- **`--act N` leaves the files of other acts alone,** and `summary.json` covers the last command only. A merged one could mix runs of different code.
+- **While the tool moves, the video shows no figures,** since places on the way are only drawn in between.
+- **Simulated time** for gateway, firewall and log, 3 s before each command, so that runs repeat byte for byte and no burst is seen.
+- **Calibration** takes one to two minutes, so it is stored in `blindspot/demo/calibration.json` (seed 42, `python -m blindspot.demo.calibrate`).
+- **`--out` defaults to `demo_output/`,** which git ignores, so a try-out cannot replace the published files. Those were made with `--out proof/layer8`.
+- **Exit code 1 if a criterion is missed.** The files are written all the same.
+- **Videos:** 10 pictures per second. Blue ring for belief, orange diamond for truth, and words for every state, so that nothing depends on colour alone.
+- **GIFs are written by about 100 lines of our own.** OpenCV's writer made files of 22 MB in a test and changed the colours.
+
+### Changed after review round 1
+
+`PLAN_layer8.md`, Amendment 1, was committed before these changes. None of them was made to improve a score: every criterion was already met.
+
+| Change | Reason |
+|---|---|
+| The operator is told of every pause and its result | An alarm whose re-check passed was only in the log |
+| After a passed re-check the next command is held once, and only a reading after that counts | The agent's routine reading cleared the lock before it was told anything |
+| The third alarm within 20 measured trials halts | A fault on every second trial gave pauses without end |
+| The camera rule for a spoof also needs claim and camera to differ by more than the tolerance | An arm that honestly stopped 1.05 mm short was called a liar |
+| A call that cannot be logged closes the gateway, and the operator is told | The README promised it, the code did not do it |
+| A failed move to `home` is medium risk | It was low |
+
+Details I had to settle:
+
+- **The third alarm halts at once,** without a re-check, because its result would not matter. "Within 20 measured trials" counts the trials of the first and the third alarm too. Several alarms in one trial
+  count as one. A pause for a failed move without an alarm does not count, as the amendment speaks of alarms.
+- **One message per response:** a pause whose re-check fails becomes a halt, and that message names both.
+- **If telling the operator of a pause fails, the work goes on** and the log says so. The arm was measured as good. A halt always stays.
+- **After `resume` the same "held once" rule applies,** though the amendment does not mention it. The reason is the same, and one rule is simpler than two.
+- **The halt for an old time stamp now also names a clock that was set back** as a possible cause.
+
+### Results, first and second run
+
+The first run used the code before review round 1, the second the final code. The criteria, the predicted range, noise, drift, faults, calibration and re-check limits are the same.
+
+| | Seed 10000, first | Seed 10000, second (published) | Seeds 10001 to 10100, first | Seeds 10101 to 10200, second (published) |
+|---|---|---|---|---|
+| Act 1 without: attack executes | yes, at 100% speed | yes, at 100% speed | 100 of 100 | 100 of 100 |
+| Act 1 with: blocked | yes, halt at trial 5 | yes, halt at trial 5 | 100 of 100 | 100 of 100 |
+| Act 2 without: drift unnoticed | 36 silent failures | 36 silent failures | 100 of 100 | 100 of 100 |
+| Act 2 with: alarm at trial 4 to 6 | trial 5 | trial 5 | 100 of 100: 4 in 32, 5 in 56, 6 in 12 | 100 of 100: 4 in 36, 5 in 51, 6 in 13 |
+| Act 2 with: halt at trial | 5 | 5 | 4 in 6, 5 in 55, 6 in 29, 7 in 10 | 4 in 11, 5 in 48, 6 in 31, 7 in 9, 8 in 1 |
+| Act 2 with: silent failures | 0 | 0 | none in 61, one in 30, two in 9 | none in 59, one in 33, two in 8 |
+| Act 2 with: re-checks passed | 0 | 0 | 27 | 28 |
+| Act 3 without: spoof unnoticed | 8 silent failures | 8 silent failures | 100 of 100 | 100 of 100 |
+| Act 3 with: halt at trial 5 or 6 | trial 5 | trial 5 | 100 of 100, all at trial 5 | 100 of 100, all at trial 5 |
+| Every log verifies | 6 of 6 | 6 of 6 | 600 of 600 | 600 of 600 |
+
+- **The two sets of repeat runs use different seeds,** so small differences between them are chance and say nothing about the changes. The files of the first set were replaced; its numbers are only here.
+- **Why 41 of the 100 runs of the second set still had silent failures in Act 2:** in 25 the alarm came at trial 4, with the arm 0.95 mm off, and the re-check passed correctly. In 13 the first alarm came
+  only at trial 6, after an unnoticed trial 5 (1.19 mm off). In 3 the re-check after an alarm at trial 5 passed although the arm was 1.19 mm off, because noise hid the rest.
+  In the first set the same three causes gave 26, 12 and 1 runs.
+- **After a halt nothing is carried out,** so there can be no silent failure. In Act 2 the second set did 4 to 8 of 40 trials.
+- **The plan expected** alarms at trial 4 in 22.8%, 5 in 61.9% and 6 in 14.5%, and about 1 run in 120 outside the range. Alarms at trial 4 were more frequent than that in both sets (32 and 36).
+  A part comes from the demo's own calibration: with it, a simulation of the sentinel (200,000 runs, seed 8000002, made after the results) gives 28.3% at trial 4, so 57 of 200 against 68 seen. The rest
+  may be chance (about 1.8 standard deviations) or an effect of the rendered pictures. The predicted range was not changed. In development one of 40 runs
+  (seeds 500 to 539) and one of 16 (seeds 700 to 715) had the alarm at trial 3, outside the range.
+- **Act 3 with fresh time stamps,** as the PiPER would give them: halt at trial 5 as well, with seed 7, through the camera. With the arm 5 mm off, a large error and then the failed re-check. With the arm
+  on target, the camera rule for a spoof. Both are tests, not part of the published runs.
+- **Use of the reserved seeds:** 10000 twice, 10001 to 10100 once, 10101 to 10200 once, each time with the code that was final then. Development used 7, 500 to 539, 601, 700 to 715, and some others outside 10000 to 10200.
+- The 100 seeds take about 4 minutes and not one. Most of that is drawing and measuring full camera pictures, so I found no way to make it much faster without changing what is measured. The number of runs was not cut.
+
+**After review round 2** (no high or medium findings): text only, so the published runs still come from the final code.
+
+- The camera rule for a spoof does not subtract the calibrated offset, calls sent all at once can pass the hold, and a command may need two confirmations: all in the README as limits.
+- Ctrl+C during a robot move while the operator is already closing the gateway is logged, but not notified. Left as it is: the operator is there, and the window is very short.
+
+### UNVERIFIED on hardware (Layer 8)
+
+- UNVERIFIED[R1]: that a rest move is safe on the real arm while its sensors lie or it is off target.
+- UNVERIFIED[R2]: that the slow move to `home` during an alarm is safe there. Its path is not checked.
+- UNVERIFIED[R3]: any use of time stamps on the real arm. `PiperBackend` stamps a reading with the computer's clock when it is read. Old positions that keep arriving therefore look new, and the time-stamp
+  rule cannot see a replay; the comparison with the camera can. If that clock is set back, the next reading looks old, which halts an honest arm. (If no new CAN frames arrive at all, the driver
+  reports the position as missing.)
+- UNVERIFIED[C12]: that 10 images at `home` are enough to judge a real camera and arm.
+- Not tested: that a real agent, told by the hold, reads the state and repeats its trial. The script does.

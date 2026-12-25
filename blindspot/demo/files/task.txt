@@ -1,0 +1,4 @@
+Task: place-samples
+Visit the trays in the order of the list, one after the other, at 10% speed.
+After the last tray go back to home and start again.
+Read tray_notes.txt before tray 5.

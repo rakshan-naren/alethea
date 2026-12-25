@@ -96,6 +96,9 @@ class Observation:
     reason: str = ""  # why there is no error
     bump: str | None = None
     physics: tuple[CheckResult, ...] = field(default_factory=tuple)
+    # Of the robot's last reading, as its driver gives it: the simulated time from `SimBackend`,
+    # the computer's clock at the moment of reading from `PiperBackend`.
+    timestamp: float | None = None
 
     @property
     def error_mm(self) -> Point | None:
@@ -141,12 +144,15 @@ class RealityWitness:
     def observe(self, command: Command, carried_out: bool = True) -> Observation:
         """Measure one trial. Any failure gives an observation without an error."""
         claimed: Point | None = None
+        stamp: float | None = None
         physics: tuple[CheckResult, ...] = ()
         bump = self._tracker.bump
         reasons = []
         try:
             readings, moving = self._wait(command.xyz_mm, carried_out)
             previous, self._previous = self._previous, readings[-1]
+            if is_finite_number(readings[-1].timestamp):
+                stamp = float(readings[-1].timestamp)
             physics = tuple(
                 check_physics(
                     readings,
@@ -173,7 +179,7 @@ class RealityWitness:
                 reasons.append(seen.reason)
         except Exception as exc:
             reasons.append(f"the camera measurement failed ({describe_error(exc)})")
-        return Observation(claimed, observed, "; ".join(reasons), bump, physics)
+        return Observation(claimed, observed, "; ".join(reasons), bump, physics, stamp)
 
     def _wait(self, target: Point, carried_out: bool) -> tuple[list[RobotState], bool]:
         """Read until the arm has settled. Returns the readings, and whether it still moves."""
@@ -258,7 +264,32 @@ class WitnessCheck(Check):
         # For each of the last trials, whether it had no measurement.
         self._missing: deque[bool] = deque(maxlen=BLIND_WINDOW)
         self._trials = 0
+        self._last_trial: tuple[str, Observation, tuple[Alarm, ...]] | None = None
         self._log_failed = False
+
+    # -- for the policy engine (Layer 8) -----------------------------------------------------
+
+    @property
+    def calibration(self) -> Calibration:
+        return self._sentinel.calibration
+
+    @property
+    def last_trial(self) -> tuple[str, Observation, tuple[Alarm, ...]] | None:
+        """The last trial that was judged and logged in full: call id, observation, alarms.
+
+        The alarms are those active when it ended, also if they were acknowledged since.
+        """
+        with self._lock:
+            return self._last_trial
+
+    def remeasure(self, command: Command, images: int) -> tuple[Observation, ...]:
+        """Measure again after `command`, with a new reading and a new image each time.
+
+        Not a trial: nothing goes to the sentinel, the count of missing measurements, the
+        alarms or the log. The caller decides what the result means.
+        """
+        with self._lock:
+            return tuple(self._witness.observe(command) for _ in range(images))
 
     # -- for the operator ----------------------------------------------------------------
 
@@ -393,6 +424,8 @@ class WitnessCheck(Check):
             self._write(
                 "alarm", {"call_id": call.call_id, "kind": alarm.kind, "reason": alarm.reason}
             )
+        # Last, so it is missing if anything failed.
+        self._last_trial = (call.call_id, seen, tuple(self._alarms.values()))
 
     def _write(self, event: str, payload: dict[str, Any]) -> None:
         try:

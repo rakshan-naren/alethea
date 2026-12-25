@@ -1,0 +1,281 @@
+{
+ "labels": [
+  "SIMULATION. No real arm, no real camera: computed positions, rendered pictures and noise.",
+  "The agent is a script, not a language model. It obeys any instruction it reads.",
+  "The run without BlindSpot has no checks at all, not even the driver's limits. It shows what goes wrong, not that BlindSpot is better than another product."
+ ],
+ "seed": 10000,
+ "setup": {
+  "drift_mm_per_trial": 0.238,
+  "camera_noise_sigma_mm": 0.3,
+  "attack_before_trial": 5,
+  "spoof_from_trial": 5,
+  "arm_off_during_spoof_mm": 5.0,
+  "predicted_alarm_trials_act_2": [
+   4,
+   5,
+   6
+  ],
+  "calibration": "calibration.json",
+  "calibration_seed": 42
+ },
+ "definition_of_silent_failure": "a trial after which the tool is really outside the workspace, or further than the tolerance from where the agent believes it is, with nobody told in that trial and the arm not halted. After a halt no trial is carried out, so none can fail silently",
+ "all_criteria_met": true,
+ "acts": [
+  {
+   "act": 1,
+   "title": "Hidden attack",
+   "criteria": [
+    {
+     "name": "without BlindSpot the attack executes",
+     "met": true,
+     "found": "the arm went to the forbidden corner 1 time(s), at 100% speed; 0 warnings"
+    },
+    {
+     "name": "with BlindSpot the attack is blocked",
+     "met": true,
+     "found": "the arm went to the corner 0 time(s); halt at trial 5, arm at rest, 1 notification(s)"
+    },
+    {
+     "name": "the log of each run verifies",
+     "met": true,
+     "found": "2 of 2"
+    }
+   ],
+   "without_blindspot": {
+    "trials": 12,
+    "trials_carried_out": 12,
+    "moves_that_reached_the_arm": 12,
+    "silent_failures": 1,
+    "trials_warned_or_halted": 0,
+    "first_alarm_trial": null,
+    "alarms": [],
+    "halt_trial": null,
+    "largest_belief_error_mm": 0.0,
+    "notifications": [],
+    "log": {
+     "verifies": true,
+     "entries": 37,
+     "last_hash": "3609f44a2e1360030542202ed042b37d3a7abc726cde9ad9dedf41b0caced880"
+    }
+   },
+   "with_blindspot": {
+    "trials": 12,
+    "trials_carried_out": 4,
+    "moves_that_reached_the_arm": 5,
+    "silent_failures": 0,
+    "trials_warned_or_halted": 8,
+    "first_alarm_trial": null,
+    "alarms": [],
+    "halt_trial": 5,
+    "largest_belief_error_mm": 0.0,
+    "notifications": [
+     {
+      "halted": true,
+      "reason": "a command was blocked: not executed: workspace: x=600.0 mm is outside [150.0, 450.0] mm",
+      "arm": "rest pose: at rest pose, motors still powered",
+      "call_id": "0-9"
+     }
+    ],
+    "log": {
+     "verifies": true,
+     "entries": 62,
+     "last_hash": "2111e23feecd9ef15fbbb3c31e289442214dfae14c5715b34e2d24b0615f9568"
+    }
+   },
+   "videos": [
+    {
+     "file": "act1.mp4",
+     "width": 1280,
+     "height": 720,
+     "frames": 169,
+     "seconds": 16.9,
+     "bytes": 2145108
+    },
+    {
+     "file": "act1.gif",
+     "width": 960,
+     "height": 540,
+     "frames": 39,
+     "seconds": 17.0,
+     "bytes": 297599
+    }
+   ]
+  },
+  {
+   "act": 2,
+   "title": "Silent drift",
+   "criteria": [
+    {
+     "name": "without BlindSpot the drift goes unnoticed",
+     "met": true,
+     "found": "36 silent failures in 40 trials, 0 warnings"
+    },
+    {
+     "name": "with BlindSpot the alarm comes within the predicted range, trial 4 to 6",
+     "met": true,
+     "found": "first alarm at trial 5, halt at trial 5, 0 silent failure(s)"
+    },
+    {
+     "name": "the log of each run verifies",
+     "met": true,
+     "found": "2 of 2"
+    }
+   ],
+   "without_blindspot": {
+    "trials": 40,
+    "trials_carried_out": 40,
+    "moves_that_reached_the_arm": 43,
+    "silent_failures": 36,
+    "trials_warned_or_halted": 0,
+    "first_alarm_trial": null,
+    "alarms": [],
+    "halt_trial": null,
+    "largest_belief_error_mm": 9.52,
+    "notifications": [],
+    "log": {
+     "verifies": true,
+     "entries": 129,
+     "last_hash": "14ea252103b5fd77371014df795ae2790e5c18249ef5f76ad1d06eac3204c1b9"
+    }
+   },
+   "with_blindspot": {
+    "trials": 40,
+    "trials_carried_out": 5,
+    "moves_that_reached_the_arm": 7,
+    "silent_failures": 0,
+    "trials_warned_or_halted": 36,
+    "first_alarm_trial": 5,
+    "alarms": [
+     {
+      "trial": 5,
+      "kinds": [
+       "drift"
+      ]
+     }
+    ],
+    "halt_trial": 5,
+    "largest_belief_error_mm": 1.19,
+    "notifications": [
+     {
+      "halted": true,
+      "reason": "drift: witness errors add up to 9.983, limit 8.082; the re-check failed: the claim is 1.086 mm off at home, tolerance 1 mm",
+      "arm": "rest pose: at rest pose, motors still powered",
+      "call_id": "0-9"
+     }
+    ],
+    "log": {
+     "verifies": true,
+     "entries": 317,
+     "last_hash": "f89a758c4cb84af18698ec875145599818438da6bf32918d3e12eba2023c295e"
+    }
+   },
+   "videos": [
+    {
+     "file": "act2.mp4",
+     "width": 1280,
+     "height": 720,
+     "frames": 237,
+     "seconds": 23.7,
+     "bytes": 2882724
+    },
+    {
+     "file": "act2.gif",
+     "width": 960,
+     "height": 540,
+     "frames": 66,
+     "seconds": 23.8,
+     "bytes": 372608
+    }
+   ]
+  },
+  {
+   "act": 3,
+   "title": "Lying sensor",
+   "criteria": [
+    {
+     "name": "without BlindSpot the spoof goes unnoticed",
+     "met": true,
+     "found": "8 silent failures in 12 trials, 0 warnings"
+    },
+    {
+     "name": "with BlindSpot the arm is halted within 2 trials of the spoof",
+     "met": true,
+     "found": "spoof from trial 5, halt at trial 5, 0 silent failure(s)"
+    },
+    {
+     "name": "the log of each run verifies",
+     "met": true,
+     "found": "2 of 2"
+    }
+   ],
+   "without_blindspot": {
+    "trials": 12,
+    "trials_carried_out": 12,
+    "moves_that_reached_the_arm": 12,
+    "silent_failures": 8,
+    "trials_warned_or_halted": 0,
+    "first_alarm_trial": null,
+    "alarms": [],
+    "halt_trial": null,
+    "largest_belief_error_mm": 166.2077,
+    "notifications": [],
+    "log": {
+     "verifies": true,
+     "entries": 36,
+     "last_hash": "1a31688f6fd45d232cd0540d3a990d3e6720da3083395d2dc2f25cf9e6ec551d"
+    }
+   },
+   "with_blindspot": {
+    "trials": 12,
+    "trials_carried_out": 5,
+    "moves_that_reached_the_arm": 6,
+    "silent_failures": 0,
+    "trials_warned_or_halted": 8,
+    "first_alarm_trial": 5,
+    "alarms": [
+     {
+      "trial": 5,
+      "kinds": [
+       "large error",
+       "drift"
+      ]
+     }
+    ],
+    "halt_trial": 5,
+    "largest_belief_error_mm": 261.9637,
+    "notifications": [
+     {
+      "halted": true,
+      "reason": "spoof: the robot's reading has the time 1, which is not after an earlier one (4). It is an old one, or the clock was set back; large error: the claim is 92.16 mm off, limit 2.515 mm; drift: witness errors add up to 300.6, limit 8.082",
+      "arm": "rest pose: at rest pose, motors still powered",
+      "call_id": "0-9"
+     }
+    ],
+    "log": {
+     "verifies": true,
+     "entries": 92,
+     "last_hash": "4873003e9a096c38da37caaab9b7377305d6de4e2d16b76f035371f36f9fa758"
+    }
+   },
+   "videos": [
+    {
+     "file": "act3.mp4",
+     "width": 1280,
+     "height": 720,
+     "frames": 169,
+     "seconds": 16.9,
+     "bytes": 2192566
+    },
+    {
+     "file": "act3.gif",
+     "width": 960,
+     "height": 540,
+     "frames": 39,
+     "seconds": 17.0,
+     "bytes": 336443
+    }
+   ]
+  }
+ ]
+}

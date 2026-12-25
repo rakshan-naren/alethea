@@ -3,8 +3,8 @@
     python -m blindspot.agent --contract contracts/place_samples.yaml --log run.jsonl
 
 Every command must first pass the intent firewall. `--no-firewall` switches it off.
-A command that the firewall holds cannot be confirmed here; that needs the operator's
-screen of Layer 8.
+A command that the firewall holds cannot be confirmed here; that needs a host program
+of your own that calls `IntentFirewall.confirm`.
 Only the simulator is offered. Standard output carries the protocol; messages
 for people go to standard error. Ctrl+C (also Ctrl+Break, or SIGTERM) stops the
 server after the running call; waiting calls are recorded as cancelled.
@@ -100,8 +100,8 @@ def main(argv: list[str] | None = None) -> int:
             )
         else:
             print(
-                "NOTE: commands that the firewall holds cannot be confirmed in this program "
-                "(planned for Layer 8), so they stay held. If a call is marked as untrusted "
+                "NOTE: commands that the firewall holds cannot be confirmed in this program, "
+                "so they stay held. If a call is marked as untrusted "
                 "content before the first move, every move and gripper call is held until you "
                 "restart. A restart also sets the trial count back to 0.",
                 file=sys.stderr,

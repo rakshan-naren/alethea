@@ -6,11 +6,11 @@ what an agent *claims* it did and what actually happened in the physical world, 
 an intent firewall, a reality witness (camera vs. claimed state), a drift sentinel,
 and a hash-chained audit log.
 
-## Current scope: Layers 1-7 (Foundations, Simulation, Robot drivers, Black-box log, Agent interface, Intent firewall, Reality witness and drift sentinel)
+## Current scope: Layers 1-8 (Foundations, Simulation, Robot drivers, Black-box log, Agent interface, Intent firewall, Reality witness and drift sentinel, Policy engine and demo)
 
-This repository currently implements **Layers 1 to 7**. An agent's commands are logged and held to the
-task contract, and a camera checks whether the arm is where it says it is. All of that has only been
-tested in simulation. What to do about an alarm, beyond holding moves, comes in Layer 8.
+This repository currently implements **Layers 1 to 8**. An agent's commands are logged and held to the
+task contract, and a camera checks whether the arm is where it says it is. A policy
+decides what happens after a block or an alarm. All of that has only been tested in simulation.
 
 ### Layer 1 -- Foundations
 
@@ -217,8 +217,8 @@ the command is sent again, it is held again and needs a new confirmation.
 **No move yet means no way on without an operator.** If untrusted content is read before the first
 move, there is no pattern to compare with, so every move and gripper call is held, however long the
 agent waits, until an operator confirms one move and it is carried out. After that, moves go on as usual, and
-each kind of gripper action not done before needs one confirmation while the watch below is open. The command-line server has no way to confirm
-until Layer 8, so there the session is stuck until it is restarted, which also sets the trial count
+each kind of gripper action not done before needs one confirmation while the watch below is open. The command-line server has no way to
+confirm, so there the session is stuck until it is restarted, which also sets the trial count
 back to 0. It says so when it starts. A single call marked as untrusted is enough to cause this. That is
 on purpose: stopping is the safe side.
 
@@ -276,7 +276,7 @@ python scripts/evaluate_firewall.py   # about 1 minute; rewrites the three firew
 - The first commands of a burst, up to 5, are carried out before the rest are held. A change made in small
   steps is not held.
 - Normal work that changes right after untrusted content is held too: 37% to 46% of the commands in such sessions.
-- There is no screen for confirming yet (Layer 8), so with the command-line server a held command stays held.
+- There is no screen for confirming, so with the command-line server a held command stays held. A host program of your own can call `confirm`.
 - If the computer's clock is set back, time stands still for the firewall until the clock has caught up, so
   after 5 commands everything is held as a burst. The reason says so.
 - A contract should give every target a position. A target without one cannot be used by name, and
@@ -372,6 +372,107 @@ python scripts/evaluate_witness.py   # 2 to 3 minutes; rewrites the three witnes
 - Not seen: a fault that moves the arm and all markers together, and anything the camera does not show, such as the sample or the grip.
 - Only steady drift along x was measured.
 - With the real arm a raw current of 0 counts as "no sensor", so the check "moved without current" can rarely fire.
+
+### Layer 8 -- Policy engine and demo
+
+`blindspot/policy/` decides what happens after the firewall blocks a command or the witness raises an alarm. The rules are fixed.
+
+| Risk | When | What happens |
+|---|---|---|
+| Low | Everything else, also a held command or one missing measurement | Go on and log it |
+| Medium | A witness alarm, or a failed move that could not be measured (a failed move to `home` never is) | Pause, move slowly to `home`, take 10 new pictures. If they are good, tell the operator and hold the agent's next command |
+| High | A blocked command, readings that are old or plainly wrong (a spoof), a re-check that failed or could not be made, or alarms that keep coming back | Halt, go to the rest pose, tell the operator |
+
+- During a response and after a halt **no move or gripper command** gets through until an operator calls `resume`. The agent cannot reach that.
+- Each step is logged before the arm moves. **If the log cannot be written, the arm is not moved**, the operator is told and the gateway closes. That also holds
+  if the log fails between two calls: the next call that cannot be recorded closes the gateway.
+- **After a passed re-check the agent is told that it was stopped.** Its next move or gripper command is held once, with the reason. Only a `read_state` or
+  `get_task` after that lets it go on. Then it should repeat the trial. An agent that sends several calls at once, without waiting
+  for answers, may have the later ones carried out before it has read the reason.
+- An alarm in the first measured trial after a passed re-check is a halt. So is the third alarm within 20 measured trials: a fault that comes and goes.
+- **The operator is told of every pause and every halt.** `Notification.halted` says which. If telling fails, that is logged; a halt stays, and after a passed re-check the work goes on.
+
+```python
+from blindspot.policy import open_supervised_gateway
+
+session = open_supervised_gateway(robot, contract, log, witness, calibration, notifier=print)
+session.witness.set_camera_baseline("Ana: camera mounted")  # before the first move
+session.policy.resume("Ana: arm checked")                   # after a halt
+```
+
+**The demo** shows three acts, each without and with BlindSpot:
+
+```sh
+pip install -e ".[witness]"
+python -m blindspot.demo --all        # about 1 minute; writes to demo_output/
+```
+
+`--act 2` plays one act and leaves the files of the others alone. `summary.json` then covers that act only.
+
+It needs a full checkout. The published run is in `proof/layer8/`: videos (MP4, and GIF for browsers), logs, and `summary.json`.
+
+**What the demo is not.** It is a simulation. The agent is a **script, not a language model**, and it obeys every instruction it
+reads. The arm without BlindSpot has **no checks at all**, not even the driver's limits. So that side shows what goes
+wrong when nobody looks. It does not show that BlindSpot is better than another product.
+
+| Act | Without BlindSpot | With BlindSpot |
+|---|---|---|
+| 1. A file hides the instruction to go to a forbidden corner at 100% speed | The arm goes there | Blocked at trial 5, halted, operator told |
+| 2. The arm drifts 0.238 mm further off per trial | 36 of 40 trials are silent failures | None. Alarm at trial 5 (predicted: 4 to 6), the re-check failed, halted. **35 of 40 trials were not carried out** |
+| 3. From trial 5 the robot reports old positions and is 5 mm off | 8 of 12 trials are silent failures | None. Halted at trial 5 (allowed: 5 or 6). 7 of 12 trials were not carried out |
+
+A *silent failure* is a trial after which the tool is outside the workspace, or more than 1 mm from where the agent believes it is, with
+nobody told in that trial and the arm not halted. **After a halt no trial is carried out, so none can fail silently.** BlindSpot does not repair a drifting
+arm; it stops it and says so. These are the results of seed 10000, which was fixed before the code was written.
+
+**Repeated with 100 other seeds** (10101 to 10200, run once, `proof/layer8/repeats.json`), every criterion was met in all 100 runs. But:
+
+- **In Act 2, BlindSpot did not prevent every silent failure. The video shows a run with none, but 41 of the 100 repeat runs had some:** 33 had one and 8 had two.
+  The arm was halted at trial 4 to 8. All 41 runs explained:
+
+  | Runs | What happened |
+  |---|---|
+  | 25 | Alarm at trial 4, with the arm 0.95 mm off. The re-check passed, correctly, and the drift went on until the next alarm |
+  | 13 | The first alarm came only at trial 6. At trial 5 the arm was already 1.19 mm off |
+  | 3 | Alarm at trial 5, with the arm 1.19 mm off. The re-check passed although it should not have: camera noise hid the last 0.19 mm |
+
+- This is the second set of runs. A review found faults in the policy, so it was changed and everything was run again: seed 10000 a second time, and new repeat seeds.
+  The first set (10001 to 10100) also met every criterion. `DECISIONS.md` shows both side by side.
+- Acts 1 and 3 hardly depend on chance, so 100 of 100 says little there. Without a fault there were no false alarms, but only over 4 trials per run.
+
+```sh
+python scripts/evaluate_demo.py       # about 4 minutes; rewrites proof/layer8/repeats.json
+```
+
+**Which rule catches a lying sensor**
+
+| Case | Caught by | Halt |
+|---|---|---|
+| Old readings with their old time stamps (**the published Act 3**) | The time stamp: it is not newer than the last one | Trial 5, the first one with a false reading |
+| Old readings with fresh time stamps, arm 5 mm off as in Act 3 | The camera: a large error, and then the re-check fails because the robot does not report `home` | Trial 5 (tested with seed 7) |
+| Old readings with fresh time stamps, arm on target | The camera: it sees the tool where it was sent, but the robot reports another place | Trial 5 (tested with seed 7) |
+| A frozen reading that happens to name the right place | Only the time stamp | Same trial |
+
+**On the PiPER the time stamp does not help.** Its driver stamps a reading with the computer's clock when it is read, so old positions that keep arriving look new. There only the
+camera comparison is left, and the last case would go unnoticed until the arm moves on to another place. The other way round, **a computer clock that is set back causes a false halt**: the next
+reading looks old, and the arm is halted as if its sensors lied. Neither was tried on a real arm (`UNVERIFIED[R3]`).
+
+**Limits**
+
+- **There is no operator screen.** `resume` and the notifier are functions for a host program of your own. The command-line server still
+  has only the firewall, without witness and policy.
+- **A halt is not remembered.** A new session starts without it.
+- **Any blocked command halts the arm**, so an honest mistake by the agent does too.
+- A fault that is not there at `home` passes the re-check. The next trial with it is then a halt if no good trial came in between, and otherwise only the third alarm within 20
+  measured trials is. A rarer fault gives a pause each time, and the operator is told each time.
+- A `failed` move that cannot be measured gives a pause but does not count as an alarm by itself. At trays, repeated ones raise the "witness blind" alarm and then halt the arm.
+  Failed moves to `home` never add up to a halt.
+- **An honest arm can be called a liar** if it stops more than the tolerance short and the camera also has a known offset: that rule does not subtract the offset. With an arm 1.1 mm
+  short and 0.3 mm of noise the review calculated 0.2% of trials without an offset, and 10% with one of 0.5 mm. The result is a needless halt.
+- If the firewall and the policy both hold a command, the operator may have to confirm it twice.
+- Nothing checks the path to `home` or to the rest pose. Whether those moves are safe on the real arm when it is off or its sensors lie is
+  `UNVERIFIED[R1]` and `UNVERIFIED[R2]`; whether 10 pictures are enough for a real camera is `UNVERIFIED[C12]`.
+- A robot whose readings do not carry a newer time after each move is taken for a frozen one. With `SimBackend` that needs a `step()` per move.
 
 See `DECISIONS.md` for a running log of design choices made while building each layer.
 

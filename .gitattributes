@@ -1,0 +1,3 @@
+# The logs are checked by hash and size, so git must not change their line ends.
+*.jsonl.head -text
+proof/layer8/*.jsonl -text

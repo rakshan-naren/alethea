@@ -24,7 +24,8 @@ from __future__ import annotations
 
 import math
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
+from typing import Any
 
 import numpy as np
 
@@ -163,6 +164,31 @@ class Calibration:
         """How far one error may be from its mean before it is an alarm by itself (mm)."""
         largest = max(row[i] for i, row in enumerate(self.noise.covariance))
         return tolerance_mm + LARGE_ERROR_SIGMAS * math.sqrt(largest)
+
+    def to_dict(self) -> dict[str, Any]:
+        """Plain data for a JSON file."""
+        data = asdict(self)
+        data["target_means"] = {name: list(mean) for name, mean in self.target_means.items()}
+        return data
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> Calibration:
+        """The opposite of `to_dict`. Raises `CalibrationError` if anything is missing or bad."""
+        try:
+            noise, threshold = data["noise"], data["threshold"]
+            return cls(
+                NoiseModel(
+                    tuple(noise["mean"]),
+                    tuple(tuple(row) for row in noise["covariance"]),
+                    noise["n_errors"],
+                ),
+                Threshold(**threshold),
+                {name: tuple(mean) for name, mean in data["target_means"].items()},
+            )
+        except (KeyError, TypeError, AttributeError, ValueError) as exc:
+            if isinstance(exc, CalibrationError):
+                raise
+            raise CalibrationError(f"not a stored calibration ({type(exc).__name__})") from exc
 
 
 def calibrate_by_target(

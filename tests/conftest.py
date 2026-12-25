@@ -1,4 +1,4 @@
-"""Safety guard: no test may open a CAN bus other than python-can's in-process one."""
+"""Safety guards: no test may open a CAN bus other than python-can's in-process one, or a camera."""
 
 import pytest
 
@@ -28,3 +28,16 @@ def forbid_real_can(monkeypatch):
 
     monkeypatch.setattr(can.interface, "Bus", guarded_bus)
     monkeypatch.setattr(can, "Bus", guarded_bus)
+
+
+@pytest.fixture(autouse=True)
+def forbid_real_camera(monkeypatch):
+    try:
+        import cv2
+    except ImportError:
+        return
+
+    def no_camera(*args, **kwargs):
+        pytest.fail(f"test tried to open a camera: {args} {kwargs}")
+
+    monkeypatch.setattr(cv2, "VideoCapture", no_camera)

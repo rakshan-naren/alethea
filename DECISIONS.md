@@ -1130,3 +1130,120 @@ of the firewall: `firewall.py` was not touched for it.
 - **The false block rate depends on the contract** (found by the second verifier): 370 of 20000 = 1.85% with its own contract of
   4 targets, almost all target jumps in random-order work. The limit was left as it is and the README says so.
 - The first verification report is kept as `REPORT_layer6_first_FAIL.md`.
+
+## Layer 7: Reality witness and drift sentinel
+
+The rules, seeds, sample sizes, definitions and stated errors are in `PLAN_layer7.md` and were committed before any code. **Nothing
+here has seen a real camera or arm.**
+
+### Decisions made before the measurement
+
+- **Camera set-up in simulation:** 1920x1080, focal length 1900 px (about 54 degrees wide), 1.2 m above the table, turned 1.5 degrees
+  in all since no mount is square. At this height the whole workspace is in view, up to 300 mm high.
+- **Markers:** 60 mm, 4x4 dictionary, which fits on a gripper bracket and is about 100 px wide. Reference markers are 400 mm to each side, so that the
+  tool marker never covers them. The tool marker sits 60 mm in front of the tip and 40 mm above it.
+- **Image quality:** blur 0.8 px and noise of 2 grey levels, my estimate for an ordinary webcam in room light. Brightness 40, 130 and 215, not black and white.
+- **Corner refinement:** OpenCV's `cornerSubPix`, its usual choice for markers, stopping at 0.01 px instead of 0.1. *Replaced after review, see below.*
+- **A bump raises an alarm at once,** instead of after three missing measurements. It is on the safe side.
+- **Physics findings are logged, not held.** What to do about them is for Layer 8. An old claim is still compared with the camera, so a replay shows up as drift.
+- **After an alarm** the sentinel gets no more errors. `acknowledge` clears all alarms, S and the count of missing measurements, but not the calibration
+  or the camera's baseline. A new baseline also sets S to 0, but clears no alarm.
+- **All moves are held during an alarm,** `home` and a human's included. Reading the state and the gripper are not.
+- **A move that failed is a trial,** as in Layer 6. `home` and moves that were refused, held or blocked are not.
+- **Runs without an alarm** would enter the mean of H as 2000, and are counted beside it. The sentinel starts at S = 0 when drift starts.
+- **"Camera bump detected" is met** if every push of the largest sizes (20 mm, 2 degrees) is flagged. The plan gave no number.
+
+### UNVERIFIED on hardware (Layer 7)
+
+- UNVERIFIED[C1]: lens data of a real camera.
+- UNVERIFIED[C2]: marker positions and printed sizes.
+- UNVERIFIED[C3]: the offset from tool tip to marker, and that the tool keeps its orientation.
+- UNVERIFIED[C4]: that no driver buffers more than 4 frames.
+- UNVERIFIED[C5]: that the camera accepts this size and a fixed focus.
+- UNVERIFIED[C6]: that a real camera opens and answers within the limits.
+- UNVERIFIED[C7]: fastest joint, 206 deg/s: the SDK's highest setting (3 rad/s) plus a fifth.
+- UNVERIFIED[C8]: a joint that turned 2 degrees draws at least 0.02 A.
+- UNVERIFIED[C9]: temperature changes by at most 5 C plus 0.5 C per second.
+- UNVERIFIED[C10]: the waiting times for the arm to settle.
+- UNVERIFIED[C11]: that grey values are near enough to proportional to the light.
+
+### First results (simulation, seeds 42 and 9000, with the code before the review)
+
+The result files no longer hold these numbers. The present ones are under "After review round 1".
+
+- **Position error: both stated limits are missed.** 86.6% within 0.5 mm in x/y and 27.8% within 2.0 mm in 3-D, where 95% was needed.
+  None of 500 was missing. The mean error in z is -2.38 mm.
+- **Cause:** `cornerSubPix` puts blurred corners 0.03 to 0.22 px inside the true ones. The renderer is not the cause: edge positions taken from its grey values agree
+  with the projection (103.75 px against 103.64).
+- **Known before the run, and left alone.** The first test image already showed z 2.9 mm too low, and a development run (seeds 5 and 77) missed both
+  limits too (84.8% and 24.2%). Another corner method, bigger markers or a correction might help, but choosing one now would be
+  tuning to the score. It needs its own plan and fresh seeds.
+- **Law: a = 4.309, b = 0.555, R^2 = 0.9983** over 42 conditions; a = 4.222, b = 0.563, R^2 = 0.9992 for sigma/rho of 1 or more. This differs from the
+  dossier (3.8, 0.59, 0.999). No run went without an alarm.
+- **False alarms:** 0.956 to 1.087 times the target at the six levels.
+- **End to end with rendered images:** alarm at trial 7 or 8 for 0.05 mm per trial and at trial 4 for 0.238, in 20 sessions; 0 alarms in 500 trials without drift.
+- **MCUSUM check:** it matches a separate plain implementation to 1e-9. For p = 2, k = 0.5, h = 5.5 the run length without drift is 201.7, against a published 200.
+  With shifts of 0.5, 1, 2 and 3 I got 29.8, 9.89, 4.12 and 2.70, where I remember 28.8, 9.35, 4.20 and 2.78. All published values are from memory and were not looked up.
+
+### After review round 1 (plan amendment 1)
+
+**The accuracy criterion was missed at first.** The amendment with the changes, their reasons and seed 9100 was committed before they were built. Development used
+other seeds (4001 to 4203, and full runs with 5 and 77, 6 and 78). Seed 9100 was run once, with the final code.
+
+| | Before: seed 9000 | After: seed 9100 | Target |
+|---|---|---|---|
+| Position in x/y within 0.5 mm | **86.6%, MISSED** | 100%, MET | 95% |
+| Position in 3-D within 2.0 mm | **27.8%, MISSED** | 100%, MET | 95% |
+| 95% of positions are within, x/y and 3-D | 0.597 and 3.428 mm | 0.034 and 0.190 mm | |
+| Mean error in z | -2.379 mm | 0.007 mm | |
+| Bump flagged at 0.5, 1, 2 mm | 0, 39, 40 of 40 | 0, 39, 40 of 40 | |
+| Largest pushes flagged; false flags in 500 frames | all; 0 | all; 0 | all |
+| False alarms, times the target, six levels | 0.956 to 1.087, MET | 0.945 to 1.075, MET | 0.8 to 1.2 |
+| Law, 42 conditions: a, b, R^2 | 4.309, 0.555, 0.9983 | 4.310, 0.555, 0.9982 | dossier 3.8, 0.59, 0.999 |
+| Law, sigma/rho of 1 or more | 4.222, 0.563, 0.9992 | 4.230, 0.563, 0.9992 | |
+| Silent failures at 2 mm noise, rho 0.238, mean | 8.7 | 8.7 | |
+| Rendered: alarm at trial, rho 0.05 and 0.238 | 7 or 8, and 4 | 6 or 7, and 3 | |
+| Rendered, no drift, all targets in turn | 0 alarms in 500 | 0 in 500 | |
+| Rendered, no drift, one target repeated | not measured; review: 5 to 6 alarms in 40 (other seeds) | 0 in 240 | |
+| Rendered, no drift, three in turn; random order | review: 4 in 40; 0 in 60 | 0 in 240; 0 in 240 | |
+
+The Gaussian part was not changed, so its differences are chance. **The dossier's law is still not reproduced.**
+
+**What changed and why** (the reasons do not depend on the score):
+
+- **Corners from the marker's sides.** `cornerSubPix` puts blurred corners inwards, more with more blur. The point halfway between dark and light on a straight side does
+  not move with blur. Nothing was fitted to the simulated truth. Its settings are plain choices: 48 places per side, samples 0.25 px apart, at least 20 grey levels of
+  contrast, 75% of the places usable, and at most 0.25 px of scatter around the line. Otherwise the marker counts as not seen.
+- **Lens distortion:** the samples are laid out in undistorted pixels, where sides are straight, and read where the lens puts them. Tested with a synthetic lens that shifts
+  corners by over 8 px. The first pass of OpenCV's detector must still find the marker in the distorted image.
+- **Limits of this method:** with hardly any blur a side along the pixel rows is found only to about 0.15 px. A strongly bent brightness curve moves the halfway point (C11).
+- **A mean per target.** Mixed into one mean, repeating a target looked like drift. A target needs 10 errors for a mean of its own: with fewer the mean is uncertain by a third of the noise or more,
+  too near to k = 0.5. A raw move uses the nearest target within the tolerance except `home`. A failed move, an unknown place and a target with too few errors use the overall mean.
+- **An unknown place can raise false alarms.** In a separate development run (seeds 4200 to 4203) I left one target out of the calibration and repeated it: 3, 0 and 4 alarms in 80 trials for A1, A12 and A5, and 2
+  in 150 at random places. It is on the safe side. The remedy is to calibrate there.
+- **Calibration must be free of drift**, since drift in it would count as normal. The code cannot check that. The means are never updated afterwards, so drift at a target
+  with its own mean is seen (tested).
+- **At least 0.1 mm of standard deviation per axis with a camera,** as in the amendment. The camera's own spread within a target is 0.003, 0.004 and 0.055 mm, so the floor decides on all three axes.
+- **"Large error" alarm** at the tolerance plus 4.5 standard deviations. Its own false alarms: 0 in 400,000 at five levels and 5 at 2 mm. H and the law count the MCUSUM alone.
+- **It does not catch everything.** Errors of 1.9 mm in alternating directions were seen as large in 71.0% of runs of 200 trials at 0.5 mm of noise, and in 9.6% at 1 mm. The log also has
+  `over_tolerance` for each trial, for Layer 8 to use.
+- **Blind after 3 of 5 trials without a measurement.** This includes three in a row, so it is one rule.
+- **An absurd but finite claim** raises "large error" and "drift" at once. If the sum overflows, it is logged as None and the evidence before it is kept.
+- **A new baseline** predicts each table marker from the other three and refuses if one is off by more than 1 px, the limit for a bump. A layout measured worse than about 0.6 mm is refused too.
+- **Joint speed** is judged between neighbouring readings. Position, current and temperature are still compared with the trial before.
+- **Text for the log** (notes, error messages) has characters that UTF-8 cannot hold written as escapes, as the gateway does. The session closes only if the log itself fails.
+- **The order sessions run without the firewall,** which holds some jumps between targets. That is not what they measure.
+
+### Changed during development, before seed 9000 was used
+
+- **Speed only:** faster drawing (six images compared, bit for bit the same) and a search for h that stops at 0.0001. With seeds 5 and 77 the
+  printed report did not change. In the full numbers h rose by at most 0.00006 and a went from 4.312427 to 4.312428.
+  The run takes 2 to 3 minutes, not the one minute hoped for. The sample sizes were not cut.
+
+**After review round 2** (no high or medium findings; made after the seed 9100 run, which it cannot affect)
+
+- `WitnessCheck` refuses a calibration whose mean is longer than the tolerance, overall or at any target: otherwise a real offset
+  would count as normal, with no alarm. The evaluation's own means are far below it.
+- The corner fit limit stays at 1 px. A tighter one would refuse more shadowed or partly covered markers, but choosing it needs real
+  images. The README now says that shadows and glare can shift a reading. Open for the first real camera.
+- The README states what few calibration errors per target and a slightly displaced table marker cost.

@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "blindspot"
 version = "0.1.0"
-description = "BlindSpot: a security/truth layer between an AI agent and a robot arm driver. Layers 1-6: foundations, simulation, robot drivers, black-box log, agent interface, intent firewall. Layer 3.1: driver dashboard."
+description = "BlindSpot: a security/truth layer between an AI agent and a robot arm driver. Layers 1-7: foundations, simulation, robot drivers, black-box log, agent interface, intent firewall, reality witness and drift sentinel. Layer 3.1: driver dashboard."
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
@@ -24,6 +24,10 @@ piper = [
 # mcp 2 renamed and changed much of the version 1 API.
 agent = [
     "mcp>=2.4,<3",
+]
+# The camera witness. Without it the drift sentinel and all other layers still work.
+witness = [
+    "opencv-python-headless>=5,<6",
 ]
 # For scripts/visual_proof.py. Also needs: python -m playwright install chromium
 # It runs the Layer 3 tests, which use the real SDK code on a virtual bus.

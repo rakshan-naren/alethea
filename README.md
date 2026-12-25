@@ -6,12 +6,11 @@ what an agent *claims* it did and what actually happened in the physical world, 
 an intent firewall, a reality witness (camera vs. claimed state), a drift sentinel,
 and a hash-chained audit log.
 
-## Current scope: Layers 1-6 (Foundations, Simulation, Robot drivers, Black-box log, Agent interface, Intent firewall)
+## Current scope: Layers 1-7 (Foundations, Simulation, Robot drivers, Black-box log, Agent interface, Intent firewall, Reality witness and drift sentinel)
 
-This repository currently implements **Layers 1 to 6**. It still contains no
-reality witness and no drift sentinel (MCUSUM) -- those are later layers. An agent's
-commands are logged and held to the task contract, but nothing yet checks whether the arm
-really did what it reports.
+This repository currently implements **Layers 1 to 7**. An agent's commands are logged and held to the
+task contract, and a camera checks whether the arm is where it says it is. All of that has only been
+tested in simulation. What to do about an alarm, beyond holding moves, comes in Layer 8.
 
 ### Layer 1 -- Foundations
 
@@ -282,6 +281,97 @@ python scripts/evaluate_firewall.py   # about 1 minute; rewrites the three firew
   after 5 commands everything is held as a burst. The reason says so.
 - A contract should give every target a position. A target without one cannot be used by name, and
   moves to coordinates that match no known target are held.
+
+### Layer 7 -- Reality witness and drift sentinel
+
+`blindspot/witness/` compares the position the robot **claims** with the one a camera **sees**, once per
+trial, and adds up small differences until they are too many to be chance. **It has never seen a real
+camera or arm.** Those parts are marked `UNVERIFIED[C1]` to `[C11]`.
+
+- **Camera:** four fixed markers on the table and one on the tool. If the table markers shift by more than
+  1 px in the image, the camera was bumped and no measurement counts until an operator sets a new baseline.
+- **No measurement** (covered marker, frozen feed, no frame) is recorded as missing, never as 0 or the last value. A partly covered
+  marker is usually refused, but not always. **Shadows and glare on the tool marker can shift a reading:** by up to 7 mm in the
+  review's tests. That mostly means a false alarm, but could hide drift it happens to cancel. Use even light.
+- **Physics checks** on the robot's own readings are logged. They do not hold moves.
+- **Alarms:** small errors that add up (drift), one error far over the tolerance (large error), a bumped camera, or 3 of the last 5
+  trials without a measurement. An absurd position from the robot is a large error, not a gap.
+- **During an alarm** all moves are held, `home` included, until an operator calls `acknowledge`, which the agent cannot reach.
+  **The gripper is not held:** the agent can still open and close it. Reading the state works too.
+
+```python
+from blindspot.witness import open_witnessed_gateway
+
+gateway, firewall, check = open_witnessed_gateway(robot, contract, log, witness, calibration)
+check.set_camera_baseline("Ana: camera mounted")  # before the first move
+check.acknowledge("Ana: arm checked")             # after an alarm
+```
+
+The command-line server does not use the witness yet.
+
+**Calibrating** (`calibrate_by_target`): run the arm without drift and collect the error at every target it will use. The camera is
+slightly off in a different way at each place, so every target gets its own mean.
+
+- **Only use data without drift.** Whatever is in it counts as normal from then on. The means never change while the sentinel
+  runs, so drift is seen at every target, also if the arm visits only one.
+- A move to coordinates uses the mean of the target within the tolerance. Everywhere else, after a failed move, and for targets
+  with fewer than 10 calibration errors, the mean of all errors is used. That fits less well and can raise false alarms.
+- **10 errors per target is only the minimum.** With noise of 0.1 mm or more, 10 give about 13 times the intended false alarms, 30
+  about 5 times and 100 about twice (from the review's own simulation).
+- A calibration that is off by more than the tolerance, at any target, is refused.
+- After the camera or a table marker moved: put it back, set a new baseline, and calibrate again. A baseline is refused if a
+  table marker is more than 1 px (about 0.6 mm) from its place in the layout, so measure the layout that well.
+  A smaller displacement is accepted, and one of 0.4 mm in x and y shifted readings by up to 1.07 mm.
+
+**Measured in simulation** (`witness_results.md` has every number):
+
+| | Target | Result | |
+|---|---|---|---|
+| Tool position, x and y | 95% within 0.5 mm | 100% of 500 (95% are within 0.03 mm) | MET |
+| Tool position, 3-D | 95% within 2.0 mm | 100% of 500 (95% are within 0.19 mm) | MET |
+| Camera bump | all of the largest pushes | all from 2 mm or 0.1 degrees; 39 of 40 at 1 mm, 0 of 40 at 0.5 mm | MET |
+| False alarms on fresh data, **Gaussian noise only** | 1 in 500 trials, within 20% | 0.95 to 1.08 times the target at six noise levels | MET |
+
+**The first measurement missed both position limits:** 86.6% in x and y, and 27.8% in 3-D (seed 9000). OpenCV's corner refinement puts
+blurred corners slightly too far inside, so the marker looked too far away. The corners now come from lines fitted
+to the marker's sides. The table shows a new measurement on data not used before (seed 9100). `DECISIONS.md` has both side by side.
+
+**These are perfect conditions:** exact lens data and marker positions, even light. A real camera will be worse.
+
+**With rendered camera images and no drift** there were no alarms in 500 trials through all targets, 240 on one target repeated,
+240 on three targets in turn and 240 in random order. That is too few to judge a rate of 1 in 500.
+
+**The detection law differs from the dossier.** H is the number of trials until the alarm, sigma the noise and
+rho the drift per trial, with H = a * (sigma / rho)^b:
+
+| | a | b | R^2 |
+|---|---|---|---|
+| Measured, 42 conditions | 4.31 | 0.555 | 0.9982 |
+| Dossier | 3.8 | 0.59 | 0.999 |
+
+**Silent failures at 2 mm noise:** before the alarm, 4 to 14 trials on average are already more than 1 mm off (8.7 at 0.238 mm per trial).
+
+```sh
+pip install -e ".[witness]"
+python scripts/evaluate_witness.py   # 2 to 3 minutes; rewrites the three witness_* files
+```
+
+**Limits**
+
+- The false-alarm rate and the law assume Gaussian noise that is alike in every direction. The camera's own errors are not
+  like that: they depend mostly on the position. The sentinel therefore counts on at least 0.1 mm of noise per axis with a camera.
+- **Errors that change direction can go unseen.** They cancel when added up. One is an alarm only if it is over the tolerance plus 4.5
+  standard deviations. With 1 mm of noise that is 5.5 mm, and errors of 1.9 mm to and fro were caught that way in only 10% of runs of 200 trials.
+  The log marks every trial over the tolerance (`over_tolerance`), measured from the calibrated mean.
+- **Calibrate on many trials.** With 100 the false-alarm rate is on average 2.6 times the target, with 500 it is 1.3 times. If the
+  noise is near 0.1 mm or more, that many are needed at each target.
+- A camera pushed so far that it sees fewer than 3 table markers may not be reported as bumped. It then counts as "no measurement", which
+  raises the blind alarm after 3 trials.
+- The lens and the camera's brightness curve must be known well: lens distortion is taken out with the calibrated values, and markers look too big
+  or small if grey values are far from proportional to the light (`UNVERIFIED[C1]`, `[C11]`).
+- Not seen: a fault that moves the arm and all markers together, and anything the camera does not show, such as the sample or the grip.
+- Only steady drift along x was measured.
+- With the real arm a raw current of 0 counts as "no sensor", so the check "moved without current" can rarely fire.
 
 See `DECISIONS.md` for a running log of design choices made while building each layer.
 

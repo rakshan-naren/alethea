@@ -27,7 +27,7 @@ Keep this table updated at the end of every /layer run.
 | 5 | Agent interface (MCP) | Done (a3b6244) |
 | 6 | Intent firewall | Done (a73c116) |
 | 7 | Reality witness + drift sentinel | Done (e723a82) |
-| 8 | Policy engine + three-act demo | Not started |
+| 8 | Policy engine + three-act demo | Done (d5ed020) |
 | 9 | Metrics and evidence | Not started |
 
 Layer specs live in docs/layers/layer-<N>.md.

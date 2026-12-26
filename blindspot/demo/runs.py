@@ -14,7 +14,7 @@ from __future__ import annotations
 import json
 import math
 from collections.abc import Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -23,7 +23,7 @@ import numpy as np
 from blindspot.agent.gateway import Source
 from blindspot.core.config import Config
 from blindspot.core.contract import TaskContract, load_contract
-from blindspot.core.models import Command, Decision, DecisionType
+from blindspot.core.models import Command, Decision, DecisionType, RobotState
 from blindspot.demo.agent import (
     HOME,
     NOTES_FILE,
@@ -107,10 +107,18 @@ class DemoArm(SimBackend):
 
     In Act 2 each move to a tray adds to the drift. In Act 3, from `SPOOF_TRIAL` on, the robot
     reports old readings, one recorded after each earlier move, and the arm is off target.
+
+    With `fresh_stamps` every reading, also a replayed one, has the time it is read at, as
+    `PiperBackend` gives it. The published demo does without.
     """
 
     def __init__(
-        self, contract: TaskContract, act: int | None, rng: np.random.Generator, clock: SimClock
+        self,
+        contract: TaskContract,
+        act: int | None,
+        rng: np.random.Generator,
+        clock: SimClock,
+        fresh_stamps: bool = False,
     ) -> None:
         offset = HIDDEN_OFFSET_MM if act == 3 else RHO_MM
         super().__init__(
@@ -120,9 +128,14 @@ class DemoArm(SimBackend):
         )
         self._act = act
         self._clock = clock
+        self._fresh_stamps = fresh_stamps
         self.stops: list[Stop] = []
         self.connect()
         self.enable()
+
+    def read_state(self) -> RobotState:
+        state = super().read_state()
+        return replace(state, timestamp=self._clock.now) if self._fresh_stamps else state
 
     def begin_trial(self, trial: int) -> None:
         if self._act == 3 and trial == SPOOF_TRIAL:
@@ -313,12 +326,13 @@ def run_act(
     seed: int,
     log_path: Path,
     calibration: Calibration | None = None,
+    fresh_stamps: bool = False,
 ) -> Run:
-    """Do one run. `log_path` must not exist yet."""
+    """Do one run. `log_path` must not exist yet. For `fresh_stamps` see `DemoArm`."""
     contract = demo_contract()
     rng = Config(seed).rng
     clock = SimClock()
-    robot = DemoArm(contract, act, rng, clock)
+    robot = DemoArm(contract, act, rng, clock, fresh_stamps)
     notifications: list[Notification] = []
     marks: list[tuple[int, int]] = []  # log entries of each trial
     raw: list[tuple[Any, Point, tuple[Stop, ...], bool]] = []  # the last one: was anyone warned

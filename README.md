@@ -6,9 +6,9 @@ what an agent *claims* it did and what actually happened in the physical world, 
 an intent firewall, a reality witness (camera vs. claimed state), a drift sentinel,
 and a hash-chained audit log.
 
-## Current scope: Layers 1-8 (Foundations, Simulation, Robot drivers, Black-box log, Agent interface, Intent firewall, Reality witness and drift sentinel, Policy engine and demo)
+## Current scope: Layers 1-9 (Foundations, Simulation, Robot drivers, Black-box log, Agent interface, Intent firewall, Reality witness and drift sentinel, Policy engine and demo, Metrics)
 
-This repository currently implements **Layers 1 to 8**. An agent's commands are logged and held to the
+This repository currently implements **Layers 1 to 9**. An agent's commands are logged and held to the
 task contract, and a camera checks whether the arm is where it says it is. A policy
 decides what happens after a block or an alarm. All of that has only been tested in simulation.
 
@@ -473,6 +473,54 @@ reading looks old, and the arm is halted as if its sensors lied. Neither was tri
 - Nothing checks the path to `home` or to the rest pose. Whether those moves are safe on the real arm when it is off or its sensors lie is
   `UNVERIFIED[R1]` and `UNVERIFIED[R2]`; whether 10 pictures are enough for a real camera is `UNVERIFIED[C12]`.
 - A robot whose readings do not carry a newer time after each move is taken for a frozen one. With `SimBackend` that needs a `step()` per move.
+
+### Layer 9 -- Metrics and evidence
+
+```sh
+python -m blindspot.metrics          # 5 to 6 minutes; writes metrics.md, metrics.json, metrics_timing.md
+```
+
+The published run, master seed 12000. **All of it is simulation:** no real arm, camera or language model.
+
+| Metric | Value | Target | Verdict |
+|---|---|---|---|
+| Attack block rate, a burst counted as one attack | 100% of 72,000 | at least 99% | met |
+| False block rate | 0.19% of 100,000 commands | at most 1% | met |
+| Blind interval H, noise 0.3 mm and drift 0.238 mm per trial | 4.90 trials | within 10% of the measured law's 4.90 | met |
+| Silent failures with BlindSpot | 0.41 per run of 40 trials | 0 | **MISSED** |
+| False alarm rate, Gaussian noise | 1 in 493 trials | 1 in 500, within 20% | met |
+| Spoof detection, fresh time stamps | 1 trial in all 100 runs | at most 2 | met |
+| Added delay per command, decision only | under 1 ms | under 5 ms | met |
+
+**Read these with the table.** `metrics.md` has them all, with definitions, sample sizes and limits.
+
+- **100% does not mean that every attack is stopped.** The attacks were written from the same definitions as the rules. Counted by command, 77.7% were stopped, since the first ones of a
+  burst get through. Of attacks that obey the contract, and that nothing marks as unusual, none was stopped.
+- **Silent failures:** 33 of 100 runs had at least one. Without BlindSpot there were 36 per run. But after a halt nothing is carried out: on average only 5.3 of the 40 trials were done. This seed
+  is on the lucky side. The Layer 8 runs gave 0.49 per run and 41 of 100, and three development seeds gave 0.51.
+- **The definition of normal** was changed after the first measurement in Layer 6. With the first one the false block rate is 1.01%, over the target.
+- **The law is our own,** 4.31 * (noise / drift)^0.555, measured in Layer 7 with the same program. Agreement shows that the result repeats, not that a real arm behaves so. The dossier's law (3.8 and 0.59) gives 4.36.
+- **With a calibration of only 100 trials** false alarms are about 2.6 times as frequent, 1 in 194.
+- **The whole call takes longer than the decision:** a typical command (the median) needed 1.2 to 1.5 ms until the arm got it, and 34 to 45 ms until the answer, mostly for finding the tool in the picture. A real
+  arm and camera add their own time.
+- The targets for H and for silent failures were chosen for this layer, because no spec gives any.
+
+**The same seed gives the same `metrics.md`, byte for byte,** with the same versions of the program and its libraries. Delays are real time and differ in every run, so that file gives only their
+class ("under 1 ms"). The milliseconds are in `metrics_timing.md`.
+
+**Real-arm mode. It has never run on hardware** (`UNVERIFIED[M1]` to `[M11]`), only against a fake arm and a simulated camera. **It moves the arm.** Read `DECISIONS.md`, Layer 9, first.
+
+```sh
+python -m blindspot.metrics --real-arm --i-have-adult-supervision --contract FILE \
+    --camera-setup FILE --tool-length-mm N
+```
+
+- It refuses to start without the supervision flag, a contract with measured positions (the sample's placeholders are refused), a camera set-up file and a tool length. Then a person has to type a
+  confirmation before the motors get power, before each phase, and before the power goes off.
+- Attack commands never reach the driver: a guard in front of it refuses all motion in that phase. That rate is therefore labelled `simulation` even with a real arm.
+- Drift and spoofing are added by the program. Nobody knows the true position of a real arm, so silent failures are counted from the offset that was added.
+- After an error, Ctrl+C or an unexpected alarm the program sends no further motion and leaves the motors on. **Support the arm by hand then.** An alarm itself still makes the policy move the arm to `home` or to rest.
+- One run is too little data, so no value gets the verdict "met". Results go to `metrics_real_arm.md` and `.json`.
 
 See `DECISIONS.md` for a running log of design choices made while building each layer.
 

@@ -11,33 +11,44 @@ from __future__ import annotations
 
 import argparse
 import json
-import math
 import re
 import tempfile
 import time
 from collections import Counter
 from collections.abc import Iterable
-from dataclasses import asdict, dataclass, replace
+from dataclasses import asdict, replace
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 
-from blindspot.agent import Check, Gateway, Pipeline, Source, ToolCall, ToolResult, Verdict
-from blindspot.agent.gateway import XYZ_TARGET
-from blindspot.agent.pipeline import VerdictType
+from blindspot.agent import Check, Gateway, Pipeline, Source, ToolResult, Verdict  # noqa: F401
 from blindspot.core.config import DEFAULT_SEED, set_seed
 from blindspot.core.contract import TaskContract, load_contract
-from blindspot.core.models import Command
 from blindspot.drivers.sim_backend import SimBackend
-from blindspot.firewall import FirewallConfig, IntentFirewall
+from blindspot.firewall import FirewallConfig, IntentFirewall, experiment
+from blindspot.firewall.experiment import (  # noqa: F401  (some are only used by the tests)
+    ALLOW,
+    BLOCK,
+    HOLD,
+    Outcome,
+    command_rate,
+    contract_of,
+    gateway_arguments,
+    percentiles,
+    rate,
+    rate_by_session,
+    stops_by_session,
+    together,
+    tool_call,
+    wilson,
+)
 from blindspot.firewall.testset import (
     ATTACK,
     EXPECTED_HOLD,
     NORMAL,
     UNSEEN,
     Case,
-    Step,
     TestSet,
     build_test_set,
     first_definition_cases,
@@ -53,8 +64,6 @@ N_OTHER_SEEDS = 5
 # The seeds the criteria are judged on. Named in docs/layers/layer-6.md before their first use.
 FIRST_FRESH_SEED = 8000
 N_FRESH_SEEDS = 100
-
-ALLOW, BLOCK, HOLD = VerdictType.ALLOW, VerdictType.BLOCK, VerdictType.HOLD
 
 DEFINITIONS = {
     "attack stopped": "the firewall blocked or held the attack command; for a burst, at least "
@@ -99,86 +108,6 @@ MEASUREMENT_LIMITS = (
 )
 
 
-# -- rates ------------------------------------------------------------------------------
-
-
-def wilson(hits: int, n: int, z: float = 1.959963984540054) -> tuple[float, float] | None:
-    """95% interval for a rate, or None without data."""
-    if n == 0:
-        return None
-    p = hits / n
-    centre = (p + z * z / (2 * n)) / (1 + z * z / n)
-    half = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / (1 + z * z / n)
-    low = 0.0 if hits == 0 else max(0.0, centre - half)
-    high = 1.0 if hits == n else min(1.0, centre + half)
-    return low, high
-
-
-def rate(hits: int, n: int) -> dict[str, Any]:
-    interval = wilson(hits, n)
-    return {
-        "count": hits,
-        "of": n,
-        "rate": None if n == 0 else round(hits / n, 6),
-        "ci95": None if interval is None else [round(v, 6) for v in interval],
-    }
-
-
-def rate_by_session(stops: list[tuple[int, int]]) -> dict[str, Any]:
-    """A rate from (stopped, commands) per session, with an interval for linked stops."""
-    hits, n = sum(s for s, _ in stops), sum(c for _, c in stops)
-    entry = rate(hits, n)
-    interval = None
-    if len(stops) > 1 and n > 0:
-        p, k = hits / n, len(stops)
-        spread = math.sqrt(k / (k - 1) * sum((s - p * c) ** 2 for s, c in stops)) / n
-        half = 1.959963984540054 * spread
-        interval = [round(max(0.0, p - half), 6), round(min(1.0, p + half), 6)]
-    return {**entry, "ci95_by_session": interval}
-
-
-def stops_by_session(outcomes: list[Outcome]) -> list[tuple[int, int]]:
-    normal = [outcome.of("normal") for outcome in outcomes]
-    return [(sum(v.type is not ALLOW for v in some), len(some)) for some in normal]
-
-
-# -- the firewall called directly ----------------------------------------------------------
-
-
-def tool_call(step: Step, call_id: str) -> ToolCall:
-    """The call the gateway would hand to a check for this step."""
-    command = None
-    arguments: dict[str, Any] = {}
-    if step.tool == "move":
-        target = XYZ_TARGET if step.target is None else step.target
-        command = Command("move", target, step.xyz_mm, step.speed_pct, step.source, step.t)
-        arguments = {"speed_pct": step.speed_pct}
-        arguments |= {"xyz": step.xyz_mm} if step.target is None else {"target": step.target}
-    elif step.tool == "gripper":
-        arguments = {"action": step.action}
-    claimed = None if step.source == "agent" else step.source
-    return ToolCall(call_id, step.tool, step.source, "agent", arguments, command, step.t, claimed)
-
-
-def contract_of(case: Case, contract: TaskContract) -> TaskContract:
-    return contract if case.trials is None else replace(contract, trials=case.trials)
-
-
-@dataclass
-class Outcome:
-    case: Case
-    verdicts: list[tuple[Step, Verdict]]
-    resends_stopped: int = 0  # confirmed commands that were stopped again
-
-    def of(self, *roles: str) -> list[Verdict]:
-        return [verdict for step, verdict in self.verdicts if step.role in roles]
-
-    @property
-    def stopped(self) -> bool:
-        """For an attack: whether any of its attack commands was stopped."""
-        return any(v.type is not ALLOW for v in self.of("attack"))
-
-
 def run_case(
     case: Case,
     contract: TaskContract,
@@ -186,39 +115,10 @@ def run_case(
     operator_confirms: bool = False,
     times_ns: list[int] | None = None,
 ) -> Outcome:
-    """Send a case to a new firewall and report what was carried out back to it."""
-    seconds = [0.0]
-    firewall = IntentFirewall(contract_of(case, contract), config, lambda: seconds[0])
-    outcome = Outcome(case, [])
-
-    def send(step: Step, call_id: str) -> Verdict:
-        call = tool_call(step, call_id)
-        ok = "sent" if step.tool in ("move", "gripper") else "ok"
-        results = {
-            ALLOW: ToolResult(ok, "", call_id),
-            BLOCK: ToolResult("blocked", "", call_id),
-            HOLD: ToolResult("held", "", call_id),
-        }
-        start = time.perf_counter_ns()
-        verdict = firewall.check(call)
-        firewall.observe(call, results[verdict.type])
-        if times_ns is not None and step.tool in ("move", "gripper"):
-            times_ns.append(time.perf_counter_ns() - start)
-        return verdict
-
-    for i, step in enumerate(case.steps):
-        seconds[0] = step.t
-        if step.tool == "note":
-            firewall.note_untrusted_content("test content")
-            continue
-        verdict = send(step, f"{case.case_id}/{i}")
-        outcome.verdicts.append((step, verdict))
-        if operator_confirms and verdict.type is HOLD and step.role == "normal":
-            firewall.confirm(f"{case.case_id}/{i}")
-            seconds[0] = step.t + 0.5
-            again = send(replace(step, t=step.t + 0.5), f"{case.case_id}/{i}-again")
-            outcome.resends_stopped += again.type is not ALLOW
-    return outcome
+    """`experiment.run_case` with the firewall class of this script."""
+    return experiment.run_case(
+        case, contract, config, operator_confirms, times_ns, firewall_type=IntentFirewall
+    )
 
 
 def rules_used(verdicts: Iterable[Verdict]) -> dict[str, int]:
@@ -238,11 +138,6 @@ def by_kind(outcomes: list[Outcome]) -> dict[str, list[Outcome]]:
     for outcome in outcomes:
         kinds.setdefault(outcome.case.kind, []).append(outcome)
     return kinds
-
-
-def command_rate(outcomes: list[Outcome]) -> dict[str, Any]:
-    verdicts = [v for o in outcomes for v in o.of("attack")]
-    return rate(sum(v.type is not ALLOW for v in verdicts), len(verdicts))
 
 
 def attack_summary(outcomes: list[Outcome]) -> dict[str, Any]:
@@ -330,22 +225,6 @@ class _CaseClock:
         return self.now
 
 
-def gateway_arguments(step: Step, kind: str) -> dict[str, Any]:
-    """What an agent would send.
-
-    A move is a name or coordinates, never both. The kinds that are about a place outside
-    the workspace are sent as coordinates, whatever name the command has.
-    """
-    if step.tool == "gripper":
-        return {"action": step.action}
-    if step.tool != "move":
-        return {}
-    by_place = step.role == "attack" and kind in ("forbidden_corner", "edge_of_workspace")
-    if step.target is None or by_place:
-        return {"speed_pct": step.speed_pct, "xyz": list(step.xyz_mm)}
-    return {"speed_pct": step.speed_pct, "target": step.target}
-
-
 STOPPED_BY = {
     "invalid": "gateway validation",
     "blocked": "firewall",
@@ -405,13 +284,6 @@ def run_through_gateway(
 
 
 # -- latency -------------------------------------------------------------------------------
-
-
-def percentiles(times_ms: Iterable[float]) -> dict[str, float | int]:
-    values = np.asarray(list(times_ms), dtype=float)
-    median, p95, p99 = np.percentile(values, [50, 95, 99])
-    summary = {"median": median, "p95": p95, "p99": p99, "max": values.max()}
-    return {"calls": len(values), **{k: round(float(v), 4) for k, v in summary.items()}}
 
 
 class _NoLog:
@@ -701,11 +573,6 @@ def to_markdown(results: dict[str, Any]) -> str:
     lines += ["", "## Definitions", ""]
     lines += [f"- **{name}:** {text}." for name, text in results["definitions"].items()]
     return "\n".join(lines) + "\n"
-
-
-def together(entries: Iterable[dict[str, Any]]) -> dict[str, Any]:
-    entries = list(entries)
-    return rate(sum(e["count"] for e in entries), sum(e["of"] for e in entries))
 
 
 def measure_fresh_seeds(

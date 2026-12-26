@@ -1380,3 +1380,114 @@ The first run used the code before review round 1, the second the final code. Th
   reports the position as missing.)
 - UNVERIFIED[C12]: that 10 images at `home` are enough to judge a real camera and arm.
 - Not tested: that a real agent, told by the hold, reads the state and repeats its trial. The script does.
+
+## Layer 9: Metrics and evidence
+
+Plan, definitions, sizes, seeds and targets: `PLAN_layer9.md`, committed before any code or measurement.
+
+### Metrics: choices
+
+- **The label comes from the backend object itself.** `real arm` needs a `PiperBackend` with the real SDK and, if there is a camera, a real `OpenCvCamera`. Everything else is `simulation`, so a fake SDK
+  or a mistake can only make a result look less real.
+- **"no data" is its own verdict,** and a missing value is None. A run in which a drift or a spoof was never noticed gives no mean, counts as MISSED and is named, since a mean over the other runs would look too good.
+- **The delay value is the upper limit of its class,** so `metrics.md` reproduces. The milliseconds are in `metrics_timing.md`, and in `metrics.json` under `differs_between_runs`.
+- **All three delays are measured in one pass** over the same 2000 commands. The pictures are drawn beforehand and the drawing time is left out, as a real camera does not draw.
+- **Fresh time stamps are an option of the Layer 8 demo arm, off by default.** The published demo stays as it is.
+- **Master seed 42 is refused,** since the calibrations use it and no data may both calibrate and judge.
+- **Exit code 0 even if a target is missed.** A missed target is a result, not a failure of the program. Exit code 2 is for wrong arguments and for files that could not be written.
+- **The files are written to a temporary folder first,** and `metrics.md` is put in place last. The old one is removed before, so after a crash it is missing and never belongs to other numbers.
+- **At most 6 processes, one OpenCV thread each.** The number does not change the results.
+
+### Changes to earlier layers
+
+- **`scripts/evaluate_firewall.py`:** its reusable functions moved to `blindspot/firewall/experiment.py`. `run_case` got one optional parameter for the kind of firewall, and the script keeps a thin
+  wrapper, because existing tests replace the firewall in the script. Its results for the default seed are the same as the published ones, latency aside.
+- **`blindspot/demo/runs.py`:** the option for fresh time stamps.
+
+### Real-arm mode: choices
+
+- **All files are checked before a backend, CAN or camera is opened.** Refused as well: the sample contract's placeholder positions, `home` included, and the camera numbers of the simulator, since they
+  show that nobody measured the real ones. Existing results are never written over.
+- **The guard refuses all motion during the attacks,** the gripper and the rest pose included. The harmless commands that lead up to an attack are only told to the firewall and not sent.
+- **`name_with_wrong_coordinates` is left out of the attacks,** because it cannot be sent: the gateway takes a name or coordinates, never both. `target_jump` is left out only if the places of the
+  contract are too close together for a jump, as in the test contract. With the 12 trays of the sample it is sent. The report names each kind with its own reason.
+- **Declining a phase ends the run,** with the motors on, because switching them off lets the arm drop. The operator is told to support it.
+- **The alarm limit is the one of the demo's calibration;** the noise model is measured on the arm. A limit of its own would need thousands of trials.
+- **No value from a real arm gets a verdict.** One run is far too little to judge a rate, a mean or a 99th percentile, so the verdict is "too few to judge", for bad values as well as for good ones. The
+  one exception: a drift or a spoof that was never noticed has no value and stays MISSED, so that it cannot be overlooked.
+- **The drift ends at 5 mm, trial 21; the spoof test after 2 trials.** By then the target is missed, and going on would only add risk.
+- **"95% interval" of a rate over sessions is "no data" if nothing was stopped,** since the formula would give a width of 0, which claims too much.
+
+### Changed after review round 1
+
+What the plan's Amendment 1 asks for is not repeated here. Choices made on the way:
+
+- **What counts as a detection on a real arm.** Drift: an alarm of the kind `drift` or `large error`, in the drift phase, once an added offset has been sent. Spoof: a halt with the policy's reason that the
+  camera sees the tool where it was sent while the robot reports another place. If an alarm about the camera is active at the same time, neither counts. The rule about old time stamps does not count for the
+  spoof either, since the test gives new ones and a computer clock that is set back would look the same. This is strict: a spoof found in another way is reported as "not measured", with the reason.
+- **After any other alarm in these phases the run ends,** as in normal work: no more motion from this program, motors on, the operator is told to support the arm. A moved or covered camera also makes the
+  next phase worthless.
+- **A large error with another cause counts as drift only if the added offset could explain it** (rule under "Changed after review round 2"). A smaller cause that shifts the arm cannot be told apart. The
+  alarm's text and the offset at that moment stand next to the value.
+- **The alarm's moves stay.** The policy takes the arm to `home`, and to the rest pose after a halt or a failed check. This is said before the motors get power and before each phase in which it can happen.
+- **The phases keep their order,** although false alarms in normal work will end some honest runs. The limit comes from simulated Gaussian noise and a long calibration, while the arm gives 10 measurements
+  per place. In the reviewer's quick simulation 13% of the runs without a fault had an alarm in the 40 trials. The prompt and the report say that it can happen, without the number, which is for Gaussian noise.
+- **The attack rate is always labelled "simulation", also with a real arm connected** (plan, Amendment 2). It is judged in software, with simulated time, and never sent to the arm. "Real arm" would claim too much.
+- **A phase that is cut off keeps what it found.** Silent failures are then a lower limit. If there were none so far, that is "not measured", not 0.
+- **The delay on a real arm is the longest one,** not the 99th percentile, which for some 40 commands is nearly the same but sounds like more.
+- **Typed input is thrown away before each prompt** (`msvcrt` or `termios`). Where neither works, the prompt comes without it. UNVERIFIED in a real terminal; tested with stand-ins only.
+- **If the result files cannot be written, the results are printed,** and the exit code is 1.
+- **The classes of the two longer delays start at 10 ms** (plan, Amendment 2). The median until the arm gets the command was 1.1 to 1.33 ms in development, so with a class for 1 ms `metrics.md` could have changed between runs.
+- **The test of reproduction uses made-up delays,** different in each run but in the same class. The real ones of 13 commands could change class while other tests run. The real measurement has its own tests.
+- **A test of Layer 5 fails under heavy load:** `test_cancelled_calls_finish_or_never_start[legacy]` failed each time when six test processes ran, also in a copy from before these changes, and passed alone and
+  with four processes. It gives 20 calls only 0.1 s to arrive, which is the likely cause. Not changed here.
+- **A second Layer 5 timing test can fail too:** `test_too_many_waiting_calls_are_refused_and_logged[legacy]` failed once for the verifier while other work ran, and then passed 6 of 6 times. Not changed here.
+- All low findings of the round were fixed.
+
+### Changed after review round 2
+
+All of it is about the real-arm mode. The simulated metrics and the plan are unchanged.
+
+- **The spoof phase waits for the arm to arrive.** A repeated reading never shows an arrival, so the witness would take its picture after 1 s, perhaps on the way. Now the wrapper that repeats the reading
+  returns from a move only once the true reading is still and within the tolerance of the target, by the rules and the 15 s of the witness's own `Settling`. Witness and policy are unchanged. If the arm does not get
+  there in time, the phase is "not measured" with that reason, and the run ends. The other phases need no such wait, since the witness sees the reading move; tested with an arm that takes 2.5 s per move.
+- **The calibration stops at the first error over 5 mm.** That is the most the arm is ever sent off target on purpose (drift test), and always more than the tolerance, which `prepare` limits to less. A lower limit could
+  stop a usable calibration because of noise. A wrong tool length or frame of less than 5 mm lets the calibration finish and is then refused if it is over the tolerance, as before.
+- **It also stops after 3 moves in a row without a measurement,** the number after which the witness calls itself blind. In both cases: no more motion, motors on, and the operator is told why.
+  The first move comes before any measurement, so the prompt asks for a check of the tool length and the camera set-up.
+- **The motors go off only after a typed `power off`,** after the operator was told that the arm may drop and to support it. Anything else, the end of the input or Ctrl+C leaves them on, says so, and still counts as a
+  finished run (exit code 0), since all phases are done.
+- **When a position alarm counts as drift:** the measured error, less the calibrated mean of that place, may differ from the added offset (which the arm hides, so it shows as minus the offset along x) by no more than the
+  witness's limit for one error. So what the offset does not explain must not be a large error by itself. The same goes for an alarm for errors that add up. Otherwise the phase is "not measured".
+- **What the arm took no part in has its own label in the JSON file:** `attacks_by_kind` and the alarm limit inside `calibration` say "simulation".
+- **Ctrl+C at the end:** the last texts and the report are done again from the start if Ctrl+C cuts them off, up to 20 times. It is not blocked altogether, so that a program that hangs can still be stopped. A tiny gap
+  between two steps remains.
+- **The prompt of the calibration gives the number of moves and the least time,** which is the pauses alone. How long the moves take is not known (UNVERIFIED[P20]).
+
+### Results of the published run
+
+Simulation, master seed 12000, run after the last code change and published as it came out. Full table: `metrics.md`.
+
+- Six targets met, one **missed**: silent failures with BlindSpot, 0.41 per run instead of 0, in 33 of 100 runs. The miss was expected in the plan.
+- **Seed 12000 is on the lucky side there.** Three full runs in development (master seeds 1, 3 and 5) gave 0.51 each. Layer 8 gave 0.49, and 41 of 100 runs. The published seed was fixed in the plan
+  before any code existed and was not changed.
+- The false block rate with the first definition of normal is 1.01%, over the target of 1%. Layer 6 had 1.05%.
+- 40 of 42 noise and drift conditions are within 10% of the law. Layer 7's own data had the same number.
+
+### UNVERIFIED on hardware (Layer 9)
+
+The whole real-arm mode has only run with a fake SDK and a simulated camera.
+
+- UNVERIFIED[M1]: all of it. That these phases work on a PiPER X with a camera at all.
+- UNVERIFIED[M2]: that 10% speed leaves a person time to react, and that the straight lines from place to place, to `home` and to the rest pose are free of obstacles. Nothing checks that.
+- UNVERIFIED[M3]: that a pause of 3 s between commands and the waiting times of `Settling` are enough for the arm to arrive before its position is judged.
+- UNVERIFIED[M4]: that the camera sees the tool marker at every place and at `home`, and the table markers also while the arm is in the rest pose.
+- UNVERIFIED[M5]: that 10 measurements per place describe the noise well enough, and that it is near enough to Gaussian for the alarm limit, which comes from simulated Gaussian noise.
+- UNVERIFIED[M6]: that an offset of up to 5 mm along x is harmless at every place, and that an offset added to the commands stands for a real drift.
+- UNVERIFIED[M7]: that a repeated reading with a new time stamp is what a real spoof looks like.
+- UNVERIFIED[M8]: that the arm holds its place while the motors are on, nothing is sent and the CAN connection is closed, and that cutting the power in the rest pose is safe.
+- UNVERIFIED[M9]: that the arm's own reading shows when it has arrived, and that 15 s are enough for every move. The spoof phase waits for that before the picture is taken.
+- UNVERIFIED[M10]: that with a right set-up no single error is over 5 mm, and that a wrong tool length, frame or camera set-up mostly gives more.
+- UNVERIFIED[M11]: that an arm with an added offset is off by that offset, and by no more besides than the alarm's own limit for one error.
+- Seen in development: with a simulated camera of 960 x 540 pixels the measured height was up to 1.8 mm off, depending on the place, and the calibration refused to go on, as it should. With 1920 x 1080
+  it was at most about 0.15 mm off. So a camera with a low resolution will probably be refused.

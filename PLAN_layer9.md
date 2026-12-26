@@ -103,3 +103,12 @@ Committed before the changes, and before seed 12000 was run even in part. Develo
 | Real arm: text and prompts say that the policy itself moves the arm to `home`, and to the rest pose, after an alarm | They promised no motion (M2) |
 | Real arm: the attack rate says that the commands were judged in software and never sent. It gets no verdict, and neither does any other value from too few samples | "Met" from 11 attacks means little (M3, L9) |
 | Tests for the wiring of seeds, runs, percentiles and power state | Single wrong changes went unnoticed (M5, M6) |
+
+## Amendment 2, before the published run
+
+Seed 12000 still has not been run.
+
+| Change | Reason |
+|---|---|
+| The classes of the two longer delays start at "under 10 ms" | The median until the arm gets the command is about 1.3 ms in development runs. That is close to the border at 1 ms, so `metrics.md` could have changed between runs |
+| In the real-arm mode the attack rate is always labelled `simulation` | The commands are judged in software and never reach the arm, so "real arm" would present a simulated value as measured on hardware |

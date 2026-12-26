@@ -7,6 +7,7 @@ BlindSpot is a security and truth layer between an AI agent and a robot arm driv
 - Never ask the user questions mid-run. Choose the most reasonable option and record it in DECISIONS.md with a one-line reason.
 - Stay inside this repo. Network only for pip installs of standard packages.
 - Exception: Layer 3.1 may download the Playwright Chromium browser.
+- Exception: Layer 9.1 may call the Anthropic API, only via the BLINDSPOT_LLM_API_KEY environment variable, max 60 calls total.
 - Never fabricate or tune results to hit expected numbers. Report what the data gives. If a target is missed, say so plainly.
 - Anything about the real arm, camera or SDK that cannot be confirmed in this environment is marked UNVERIFIED in the code and DECISIONS.md.
 - No test or script may move real hardware. Hardware code is tested only against mocks or fakes.
@@ -29,5 +30,6 @@ Keep this table updated at the end of every /layer run.
 | 7 | Reality witness + drift sentinel | Done (e723a82) |
 | 8 | Policy engine + three-act demo | Done (d5ed020) |
 | 9 | Metrics and evidence | Done (263eea1) |
+| 9.1 | Hardening and evidence gaps | Not started |
 
 Layer specs live in docs/layers/layer-<N>.md.

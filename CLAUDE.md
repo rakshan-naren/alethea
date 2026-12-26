@@ -30,6 +30,6 @@ Keep this table updated at the end of every /layer run.
 | 7 | Reality witness + drift sentinel | Done (e723a82) |
 | 8 | Policy engine + three-act demo | Done (d5ed020) |
 | 9 | Metrics and evidence | Done (263eea1) |
-| 9.1 | Hardening and evidence gaps | Not started |
+| 9.1 | Hardening and evidence gaps | Done (016ae80) |
 
 Layer specs live in docs/layers/layer-<N>.md.

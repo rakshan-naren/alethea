@@ -28,6 +28,6 @@ Keep this table updated at the end of every /layer run.
 | 6 | Intent firewall | Done (a73c116) |
 | 7 | Reality witness + drift sentinel | Done (e723a82) |
 | 8 | Policy engine + three-act demo | Done (d5ed020) |
-| 9 | Metrics and evidence | Not started |
+| 9 | Metrics and evidence | Done (263eea1) |
 
 Layer specs live in docs/layers/layer-<N>.md.

@@ -3,8 +3,13 @@
     python -m blindspot.agent --contract contracts/place_samples.yaml --log run.jsonl
 
 Every command must first pass the intent firewall. `--no-firewall` switches it off.
-A command that the firewall holds cannot be confirmed here; that needs a host program
-of your own that calls `IntentFirewall.confirm`.
+`--supervised` adds the reality witness, with a simulated camera, and the policy, which halts
+the arm after a blocked command or a failed re-check.
+
+A person approves held commands and clears halts with the operator console, in another
+terminal: `python -m blindspot.operator --log run.jsonl`. It needs the session file, which is
+beside the log unless `--operator-file` says otherwise. Keep it out of the agent's reach.
+A halt and the trial count are read back from the log, so a restart clears neither.
 Only the simulator is offered. Standard output carries the protocol; messages
 for people go to standard error. Ctrl+C (also Ctrl+Break, or SIGTERM) stops the
 server after the running call; waiting calls are recorded as cancelled.
@@ -17,16 +22,46 @@ import asyncio
 import os
 import signal
 import sys
+from typing import TYPE_CHECKING, Any
 
 import anyio
 from mcp.server.stdio import stdio_server
 
 from blindspot.agent.gateway import Gateway
 from blindspot.agent.server import create_server
-from blindspot.core.contract import ContractValidationError, load_contract
+from blindspot.core.contract import ContractValidationError, TaskContract, load_contract
 from blindspot.drivers import make_robot
 from blindspot.firewall import open_guarded_gateway
-from blindspot.log import BlackBoxLog, LogError
+from blindspot.log import DEFAULT_ANCHOR, BlackBoxLog, LogError
+from blindspot.operator import OperatorChannel, OperatorDesk, default_session_file
+
+if TYPE_CHECKING:
+    from blindspot.policy import SupervisedSession
+
+
+def _supervised(robot_contract: TaskContract, log: BlackBoxLog) -> tuple[Any, SupervisedSession]:
+    """The simulated arm and camera of the demo, without a fault, behind all checks."""
+    from blindspot.core.config import get_rng
+    from blindspot.demo.calibrate import load_demo_calibration
+    from blindspot.demo.runs import DemoArm, SimClock, demo_witness
+    from blindspot.policy import open_supervised_gateway
+
+    robot = DemoArm(robot_contract, None, get_rng(), SimClock())
+    session = open_supervised_gateway(
+        robot,
+        robot_contract,
+        log,
+        demo_witness(robot, robot_contract, get_rng()),
+        load_demo_calibration(),
+        lambda told: print(
+            f"OPERATOR: {'HALTED' if told.halted else 'paused, and going on'}: {told.reason} "
+            f"({told.arm})",
+            file=sys.stderr,
+            flush=True,
+        ),
+    )
+    session.witness.set_camera_baseline("start of the session")
+    return robot, session
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -34,6 +69,18 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--contract", required=True, help="task contract (YAML)")
     parser.add_argument("--log", required=True, help="black-box log file to create or continue")
     parser.add_argument(
+        "--anchor", metavar="FILE", help="where a copy of the log's head goes on every entry"
+    )
+    parser.add_argument(
+        "--operator-file", metavar="FILE", help="session file for the operator console"
+    )
+    checks = parser.add_mutually_exclusive_group()
+    checks.add_argument(
+        "--supervised",
+        action="store_true",
+        help="add the witness, with a simulated camera, and the policy (needs OpenCV)",
+    )
+    checks.add_argument(
         "--no-firewall",
         action="store_true",
         help="do not check commands against the contract (for comparison only)",
@@ -42,24 +89,41 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         contract = load_contract(args.contract)
-        log = BlackBoxLog(args.log)
+        log = BlackBoxLog(
+            args.log, anchor=DEFAULT_ANCHOR if args.anchor is None else args.anchor
+        )
     except (OSError, ValueError, ContractValidationError, LogError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
 
     with log:
-        robot = make_robot("sim", contract=contract)
         # Starting this program is the operator's decision to power the (simulated) arm.
-        robot.connect()
-        robot.enable()
+        firewall = None
         try:
-            if args.no_firewall:
-                gateway = Gateway(robot, contract, log)
+            if args.supervised:
+                robot, session = _supervised(contract, log)
+                gateway, firewall = session.gateway, session.firewall
             else:
-                gateway, _ = open_guarded_gateway(robot, contract, log)
+                robot = make_robot("sim", contract=contract)
+                robot.connect()
+                robot.enable()
+                if args.no_firewall:
+                    gateway = Gateway(robot, contract, log)
+                else:
+                    gateway, firewall = open_guarded_gateway(robot, contract, log)
             server = create_server(gateway)
         except LogError as exc:
             print(f"error: cannot record the start of the session: {exc}", file=sys.stderr)
+            return 2
+        except (ImportError, ValueError) as exc:
+            print(f"error: cannot start the session: {exc}", file=sys.stderr)
+            return 2
+        session_file = args.operator_file or default_session_file(args.log)
+        try:
+            channel = OperatorChannel(OperatorDesk(gateway, firewall, log), session_file)
+        except OSError as exc:
+            print(f"error: no channel for the operator console: {exc}", file=sys.stderr)
+            gateway.close()
             return 2
 
         def exit_now() -> None:
@@ -67,6 +131,7 @@ def main(argv: list[str] | None = None) -> int:
             # input, which only ends when the client closes the pipe.
             code = 1
             try:
+                channel.close()
                 gateway.close()
                 robot.disconnect()
                 log.close()
@@ -100,10 +165,19 @@ def main(argv: list[str] | None = None) -> int:
             )
         else:
             print(
-                "NOTE: commands that the firewall holds cannot be confirmed in this program, "
-                "so they stay held. If a call is marked as untrusted "
-                "content before the first move, every move and gripper call is held until you "
-                "restart. A restart also sets the trial count back to 0.",
+                "NOTE: commands that the firewall holds wait for an operator. If a call is marked "
+                "as untrusted content before the first move, every move and gripper call is held "
+                "until an approved move has been carried out.",
+                file=sys.stderr,
+            )
+        print(
+            f"NOTE: operator console: python -m blindspot.operator --session {session_file}",
+            file=sys.stderr,
+        )
+        if gateway.halted is not None:
+            print(
+                f"WARNING: the arm is HALTED: {gateway.halted}. No move or gripper call gets "
+                "through until an operator clears it.",
                 file=sys.stderr,
             )
         try:
@@ -112,6 +186,7 @@ def main(argv: list[str] | None = None) -> int:
         except KeyboardInterrupt:
             return 130
         finally:
+            channel.close()
             gateway.close()
             robot.disconnect()
     return 0

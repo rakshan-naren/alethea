@@ -1,5 +1,7 @@
 """The seven metrics, measured in simulation. Sizes, seeds and definitions: PLAN_layer9.md.
 
+The wider evidence of Layer 9.1 is made by `wider.py`. It comes after them in the files.
+
 Everything but the delay is worked out in separate processes. Each piece of work has its own
 seed, so the numbers do not depend on how many processes there are.
 """
@@ -14,7 +16,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
-from blindspot.core.config import DEFAULT_SEED, set_seed
+from blindspot.core.config import set_seed
 from blindspot.core.contract import TaskContract
 from blindspot.demo.calibrate import load_demo_calibration
 from blindspot.demo.runs import (
@@ -43,6 +45,18 @@ from blindspot.firewall.testset import (
     build_test_set,
     first_definition_cases,
 )
+from blindspot.metrics import wider
+from blindspot.metrics.common import (
+    CALIBRATION_SEED,
+    DOSSIER_LAW,
+    LABEL,
+    LAW_MARGIN,
+    MEASURED_LAW,
+    law,
+)
+from blindspot.metrics.common import Maker as _Maker
+from blindspot.metrics.common import mean_of as _mean
+from blindspot.metrics.common import share_of as _share
 from blindspot.metrics.model import (
     CLASS_MS,
     CONDITIONS,
@@ -57,9 +71,7 @@ from blindspot.metrics.model import (
     Label,
     Metric,
     Report,
-    Value,
     judge,
-    label_of,
     publish,
 )
 from blindspot.metrics.timing import (
@@ -84,28 +96,14 @@ from blindspot.witness.experiment import (
 from blindspot.witness.sentinel import TARGET_FALSE_ALARM_RATE
 
 MASTER_SEED = 12000
-CALIBRATION_SEED = DEFAULT_SEED  # as in Layers 7 and 8
 MAX_WORKERS = 6
 
 ATTACK_TARGET = 0.99
 FALSE_BLOCK_TARGET = 0.01
 FALSE_ALARM_MARGIN = 0.20
-LAW_MARGIN = 0.10
 SMALL_CALIBRATION = 100  # trials
 
-# H = a * (noise / drift per trial) ** b
-MEASURED_LAW = (4.31, 0.555)  # Layer 7, witness_results.md
-DOSSIER_LAW = (3.8, 0.59)
-
 FILES = ("metrics.json", "metrics_timing.md", "metrics.md")  # in the order they are put in place
-
-# No robot was used, or only the demo's simulated arm, which `run_act` makes by itself.
-LABEL = label_of(None)
-
-
-def law(a_and_b: tuple[float, float], sigma_mm: float, rho_mm: float) -> float:
-    a, b = a_and_b
-    return a * (sigma_mm / rho_mm) ** b
 
 
 @dataclass(frozen=True)
@@ -201,30 +199,9 @@ def _small_calibration(standard_seed: int, seed: int, sizes: Sizes) -> dict[str,
 # -- the metrics -------------------------------------------------------------------------------
 
 
-def _share(count: int, of: int) -> float | None:
-    return count / of if of else None
-
-
-def _mean(values: Sequence[float]) -> float | None:
-    return statistics.fmean(values) if values else None
-
-
 def _total(pairs: Iterable[tuple[int, int]]) -> tuple[int, int]:
     pairs = list(pairs)
     return sum(p[0] for p in pairs), sum(p[1] for p in pairs)
-
-
-@dataclass(frozen=True)
-class _Maker:
-    """Makes companions with the same seed and label."""
-
-    seed: int
-    label: Label = LABEL
-
-    def __call__(
-        self, name: str, value: Value, unit: str, size: int, what: str, note: str = ""
-    ) -> Companion:
-        return Companion(name, value, unit, size, f"{size} {what}{note}", self.seed, self.label)
 
 
 def attack_metric(rows: Sequence[FirewallCounts], seed: int) -> Metric:
@@ -693,7 +670,7 @@ class Seeds:
 def measure(
     seed: int, sizes: MetricSizes | None = None, workers: int = MAX_WORKERS
 ) -> tuple[Report, Delays]:
-    """All seven metrics. `workers` 0 means this process only."""
+    """All seven metrics, and the wider evidence. `workers` 0 means this process only."""
     sizes = sizes if sizes is not None else MetricSizes()
     seeds = Seeds.of(seed, sizes)
     contract = demo_contract()
@@ -703,11 +680,13 @@ def measure(
         )
     if workers < 1:
         metrics = _measure(_Now(), contract, seeds, sizes)
+        more = wider.measure(_Now(), contract, seed, sizes.demo_runs, sizes.witness)
     else:
         with ProcessPoolExecutor(min(workers, MAX_WORKERS), initializer=_one_thread) as pool:
             metrics = _measure(pool, contract, seeds, sizes)
+            more = wider.measure(pool, contract, seed, sizes.demo_runs, sizes.witness)
     metrics = (*metrics, delay_metric(delays, seed))
-    return _report(metrics, delays, contract, seeds, sizes), delays
+    return _report(metrics, delays, contract, seeds, sizes, more), delays
 
 
 def _measure(
@@ -768,6 +747,7 @@ def _report(
     contract: TaskContract,
     seeds: Seeds,
     sizes: MetricSizes,
+    more: Report | None = None,
 ) -> Report:
     command = f"python -m blindspot.metrics --seed {seeds.master}"
     return Report(
@@ -803,6 +783,7 @@ def _report(
             "seeds": asdict(seeds),
         },
         differs_between_runs=delays.summary(),
+        wider=more,
     )
 
 

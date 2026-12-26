@@ -1,5 +1,7 @@
 # BlindSpot v0.1: final summary
 
+> **This describes v0.1, before Layer 9.1.** Since then: halts and the trial count outlast a restart, there is an operator console, the log has an anchor, and more kinds of spoof and drift were measured. See `REPORT_layer9.1.md`.
+
 Final audit of all layers, 26 December 2026.
 
 - **Every number here is from simulation.** No real arm, real camera or language model has been used. No value in this project carries the label "real arm".

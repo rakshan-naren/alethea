@@ -23,7 +23,7 @@ from blindspot.demo.agent import Order  # noqa: E402
 from blindspot.drivers import PiperBackend, SimBackend  # noqa: E402
 from blindspot.drivers.piper_backend import tool_offset_mm  # noqa: E402
 from blindspot.firewall import IntentFirewall  # noqa: E402
-from blindspot.log import verify  # noqa: E402
+from blindspot.log import default_anchor, verify  # noqa: E402
 from blindspot.metrics import __main__ as cli  # noqa: E402
 from blindspot.metrics import real_arm, simulation  # noqa: E402
 from blindspot.metrics.model import TOO_FEW  # noqa: E402
@@ -391,8 +391,10 @@ def test_the_normal_end_is_the_rest_pose_and_then_motors_off(full):
 
 def test_every_phase_leaves_a_log_that_verifies(full):
     logs = sorted(full.out.glob("*.jsonl"))
-    assert len(logs) == len(PHASES)
-    assert all(verify(path).ok for path in logs)
+    attacks = [path for path in logs if "_attacks_" in path.name]  # a log for each
+    assert len(logs) - len(attacks) == len(PHASES) - 1 and len(attacks) > 1
+    results = [verify(path) for path in logs]
+    assert all(result.ok and result.anchor_state == "matches" for result in results)
 
 
 # -- refusals ------------------------------------------------------------------------------------
@@ -516,6 +518,15 @@ def test_earlier_results_are_not_overwritten(tmp_path, no_backend):
     desk = Desk(tmp_path)
     desk.out.mkdir()
     (desk.out / "metrics_real_arm.md").write_text("old", encoding="utf-8")
+    with pytest.raises(Refusal, match="earlier run"):
+        desk.job()
+
+
+def test_an_anchor_of_an_earlier_run_is_found_before_anything_moves(tmp_path, no_backend):
+    desk = Desk(tmp_path)
+    anchor = default_anchor(desk.out / "metrics_real_arm_drift.jsonl")
+    anchor.parent.mkdir(parents=True)
+    anchor.write_bytes(b"old")
     with pytest.raises(Refusal, match="earlier run"):
         desk.job()
 

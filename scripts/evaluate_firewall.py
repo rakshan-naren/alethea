@@ -239,9 +239,12 @@ def run_through_gateway(
     """Run cases through `Gateway` and `SimBackend` with a real log."""
     stopped: dict[str, Counter[str]] = {}
     moved = lead_in_not_sent = not_sendable = 0
-    path = folder / f"gateway_{'with' if with_firewall else 'without'}_firewall.jsonl"
-    with BlackBoxLog(path) as log:
-        for case in cases:
+    name = f"gateway_{'with' if with_firewall else 'without'}_firewall"
+    verified = True
+    for number, case in enumerate(cases):
+        # A log each: a session goes on with the trials and the halt of earlier ones in its log.
+        path = folder / f"{name}_{number}.jsonl"
+        with BlackBoxLog(path, anchor=None) as log:
             limits = contract_of(case, contract)
             first = next(s.xyz_mm for s in case.steps if s.tool == "move")
             # Already in the workspace, so the driver's slow-start rule plays no part.
@@ -273,13 +276,13 @@ def run_through_gateway(
                     stopped.setdefault(case.kind, Counter())[who] += 1
                     if who != "nobody":
                         moved += robot.arm.get_true_position_mm() != before
-    check = verify(path)
+        verified = verified and verify(path, anchor=None).ok
     return {
         "commands_by_who_stopped_them": {k: dict(sorted(v.items())) for k, v in stopped.items()},
         "stopped_commands_after_which_the_arm_had_moved": moved,
         "lead_in_commands_not_sent": lead_in_not_sent,
         "commands_the_gateway_cannot_express": not_sendable,
-        "log_verifies": check.ok,
+        "log_verifies": verified,
     }
 
 
@@ -304,7 +307,12 @@ def time_gateways(contract: TaskContract, folder: Path | None, n: int) -> dict[s
     endless = replace(contract, trials=n + 1)
     try:
         for on in times:
-            log = _NoLog() if folder is None else BlackBoxLog(folder / f"latency_{on}.jsonl")
+            if folder is None:
+                log = _NoLog()
+            else:
+                log = BlackBoxLog(
+                    folder / f"latency_{on}.jsonl", anchor=folder / f"latency_{on}.anchor"
+                )
             logs.append(log)
             robot = SimBackend(endless, rest_position_mm=contract.target_positions_mm[names[0]])
             robot.connect()

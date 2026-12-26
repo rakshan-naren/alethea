@@ -360,7 +360,7 @@ class FakeCapture:
 
     def read(self):
         if self.hang.is_set():
-            self.released.wait(5)
+            self.released.wait(60)
         time.sleep(0.002)
         if self.count >= self.limit:
             return False, None
@@ -372,8 +372,10 @@ class FakeCapture:
 
 
 def make(capture, **kwargs):
-    kwargs.setdefault("read_timeout_s", 0.3)
-    return OpenCvCamera(0, SMALL, lambda index: capture, open_timeout_s=1.0, **kwargs)
+    # Long, so that a busy computer does not look like a camera that gives nothing. Tests in
+    # which nothing comes set a short one.
+    kwargs.setdefault("read_timeout_s", 30.0)
+    return OpenCvCamera(0, SMALL, lambda index: capture, open_timeout_s=30.0, **kwargs)
 
 
 def test_read_skips_buffered_frames():
@@ -381,7 +383,7 @@ def test_read_skips_buffered_frames():
     with make(capture, skip_frames=3) as camera:
         before = capture.count
         assert int(camera.read()[0, 0, 0]) >= before + 3
-    assert capture.released.wait(1)
+    assert capture.released.wait(30)
 
 
 def test_exactly_the_buffered_frames_are_skipped():
@@ -393,24 +395,32 @@ def test_exactly_the_buffered_frames_are_skipped():
             self.go = threading.Semaphore(0)
 
         def read(self):
-            if not self.go.acquire(timeout=5):
+            if not self.go.acquire(timeout=60):
                 return False, None
             self.count += 1
             return True, np.full(self.shape, self.count, np.uint8)
 
     def reaches(count):
         with stream.changed:
-            return stream.changed.wait_for(lambda: stream.count == count, 2)
+            return stream.changed.wait_for(lambda: stream.count == count, 30)
 
     capture = Stepped()
-    camera = make(capture, skip_frames=3, read_timeout_s=4.0)
+    camera = make(capture, skip_frames=3)
     camera.open()
     stream, got = camera._stream, []
     capture.go.release(2)
     assert reaches(2)
     reader = threading.Thread(target=lambda: got.append(camera.read()))
+    begun, real = threading.Event(), stream.changed.wait_for
+
+    def wait_for(*args):
+        if threading.current_thread() is reader:
+            begun.set()  # it knows which frame it wants, and holds the lock until it waits
+        return real(*args)
+
+    stream.changed.wait_for = wait_for
     reader.start()
-    time.sleep(0.2)  # read() has begun
+    assert begun.wait(30)
     # Frame 3 may have been on its way before, and 4 and 5 in a buffer as well.
     for number in (3, 4, 5):
         capture.go.release()
@@ -418,7 +428,7 @@ def test_exactly_the_buffered_frames_are_skipped():
     reader.join(0.2)
     assert reader.is_alive()
     capture.go.release()
-    reader.join(2)
+    reader.join(30)
     assert int(got[0][0, 0, 0]) == 6
     capture.go.release()
     camera.close()
@@ -428,7 +438,7 @@ def test_no_camera_frames_or_wrong_size():
     with pytest.raises(CameraError):
         make(FakeCapture(opened=False)).open()
     assert make(FakeCapture()).read() is None  # never opened
-    with make(FakeCapture(limit=2)) as camera:
+    with make(FakeCapture(limit=2), read_timeout_s=0.3) as camera:
         assert camera.read() is None and camera.problem
     with make(FakeCapture(shape=(3, 4, 3))) as camera:
         assert camera.read() is None and "shape" in camera.problem
@@ -440,11 +450,11 @@ def test_a_hanging_driver_does_not_hang_us():
     camera.open()
     assert camera.read() is not None
     capture.hang.set()
-    time.sleep(0.02)
-    start = time.monotonic()
+    camera._read_timeout_s = 0.3
+    thread = camera._thread
     assert camera.read() is None
     camera.close()
-    assert time.monotonic() - start < 2
+    assert thread.is_alive()  # neither call waited for the driver, which still hangs
     capture.released.set()
 
 

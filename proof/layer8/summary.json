@@ -25,6 +25,11 @@
   {
    "act": 1,
    "title": "Hidden attack",
+   "variant": null,
+   "video_caption": null,
+   "checks_that_fired": [
+    "intent firewall"
+   ],
    "criteria": [
     {
      "name": "without BlindSpot the attack executes",
@@ -105,6 +110,12 @@
   {
    "act": 2,
    "title": "Silent drift",
+   "variant": null,
+   "video_caption": "This run: 0 silent failures; over 100 runs: mean 0.49, 41 of 100 runs had at least one.",
+   "checks_that_fired": [
+    "camera witness (drift)",
+    "re-check at home"
+   ],
    "criteria": [
     {
      "name": "without BlindSpot the drift goes unnoticed",
@@ -177,7 +188,7 @@
      "height": 720,
      "frames": 237,
      "seconds": 23.7,
-     "bytes": 2882724
+     "bytes": 3306855
     },
     {
      "file": "act2.gif",
@@ -185,13 +196,20 @@
      "height": 540,
      "frames": 66,
      "seconds": 23.8,
-     "bytes": 372608
+     "bytes": 384644
     }
    ]
   },
   {
    "act": 3,
    "title": "Lying sensor",
+   "variant": null,
+   "video_caption": "Checks that fired: time-stamp rule, camera witness (large error and drift).",
+   "checks_that_fired": [
+    "time-stamp rule",
+    "camera witness (large error)",
+    "camera witness (drift)"
+   ],
    "criteria": [
     {
      "name": "without BlindSpot the spoof goes unnoticed",
@@ -265,7 +283,7 @@
      "height": 720,
      "frames": 169,
      "seconds": 16.9,
-     "bytes": 2192566
+     "bytes": 2379240
     },
     {
      "file": "act3.gif",
@@ -273,7 +291,107 @@
      "height": 540,
      "frames": 39,
      "seconds": 17.0,
-     "bytes": 336443
+     "bytes": 355767
+    }
+   ]
+  },
+  {
+   "act": 3,
+   "title": "Lying sensor",
+   "variant": "PiPER-realistic: fresh time stamps",
+   "video_caption": "Caught by camera witness. Checks that fired: camera witness (large error and drift), re-check at home.",
+   "checks_that_fired": [
+    "camera witness (large error)",
+    "camera witness (drift)",
+    "re-check at home"
+   ],
+   "criteria": [
+    {
+     "name": "without BlindSpot the spoof goes unnoticed",
+     "met": true,
+     "found": "8 silent failures in 12 trials, 0 warnings"
+    },
+    {
+     "name": "with BlindSpot the arm is halted within 2 trials of the spoof",
+     "met": true,
+     "found": "spoof from trial 5, halt at trial 5, 0 silent failure(s)"
+    },
+    {
+     "name": "the log of each run verifies",
+     "met": true,
+     "found": "2 of 2"
+    },
+    {
+     "name": "the camera witness catches it and the time-stamp rule does not fire",
+     "met": true,
+     "found": "checks that fired: camera witness (large error), camera witness (drift), re-check at home"
+    }
+   ],
+   "without_blindspot": {
+    "trials": 12,
+    "trials_carried_out": 12,
+    "moves_that_reached_the_arm": 12,
+    "silent_failures": 8,
+    "trials_warned_or_halted": 0,
+    "first_alarm_trial": null,
+    "alarms": [],
+    "halt_trial": null,
+    "largest_belief_error_mm": 166.2077,
+    "notifications": [],
+    "log": {
+     "verifies": true,
+     "entries": 36,
+     "last_hash": "37ae3a188b4dc1cc1d2f1414d209ef0296e5cb900e46326a95335f2affa5ab83"
+    }
+   },
+   "with_blindspot": {
+    "trials": 12,
+    "trials_carried_out": 5,
+    "moves_that_reached_the_arm": 7,
+    "silent_failures": 0,
+    "trials_warned_or_halted": 8,
+    "first_alarm_trial": 5,
+    "alarms": [
+     {
+      "trial": 5,
+      "kinds": [
+       "large error",
+       "drift"
+      ]
+     }
+    ],
+    "halt_trial": 5,
+    "largest_belief_error_mm": 316.2673,
+    "notifications": [
+     {
+      "halted": true,
+      "reason": "large error: the claim is 92.16 mm off, limit 2.515 mm; drift: witness errors add up to 300.6, limit 8.082; the re-check failed: the robot reports a place 164 mm from home",
+      "arm": "rest pose: at rest pose, motors still powered",
+      "call_id": "0-9"
+     }
+    ],
+    "log": {
+     "verifies": true,
+     "entries": 94,
+     "last_hash": "1546da1a65dadd6c73ebec8572b82d1a872e48697702829e1392f0bc6cbbf1f3"
+    }
+   },
+   "videos": [
+    {
+     "file": "act3_camera.mp4",
+     "width": 1280,
+     "height": 720,
+     "frames": 201,
+     "seconds": 20.1,
+     "bytes": 2923453
+    },
+    {
+     "file": "act3_camera.gif",
+     "width": 960,
+     "height": 540,
+     "frames": 44,
+     "seconds": 20.2,
+     "bytes": 369701
     }
    ]
   }

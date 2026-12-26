@@ -1,6 +1,5 @@
 import subprocess
 import sys
-import time
 
 import pytest
 
@@ -18,18 +17,18 @@ def test_unknown_backend():
         make_robot("ur5")
 
 
+def no_waiting(seconds):
+    pytest.fail(f"waited {seconds} s for a CAN interface that is not there")
+
+
 def test_piper_without_can_fails_fast():
-    start = time.monotonic()
     with pytest.raises(DriverConnectionError, match="blindspot_none"):
-        make_robot("piper", can_name="blindspot_none")
-    assert time.monotonic() - start < 1.0
+        make_robot("piper", can_name="blindspot_none", sleep=no_waiting)
 
 
 def test_connect_without_can_fails_fast():
-    start = time.monotonic()
     with pytest.raises(DriverConnectionError, match="blindspot_none"):
-        PiperBackend(can_name="blindspot_none").connect()
-    assert time.monotonic() - start < 1.0
+        PiperBackend(can_name="blindspot_none", sleep=no_waiting).connect()
 
 
 @pytest.mark.parametrize("length", [-1, float("nan"), float("inf"), True, "145"])

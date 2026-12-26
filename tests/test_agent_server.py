@@ -8,6 +8,7 @@ import subprocess
 import sys
 import threading
 import time
+from types import SimpleNamespace
 
 import pytest
 
@@ -20,7 +21,7 @@ from mcp.shared.exceptions import MCPError  # noqa: E402
 
 from blindspot.agent import Check, Gateway, Pipeline, Source, Verdict  # noqa: E402
 from blindspot.agent.scripted_client import Step, call, run_script  # noqa: E402
-from blindspot.agent.server import SOURCE_META_KEY, create_server  # noqa: E402
+from blindspot.agent.server import SOURCE_META_KEY, _Line, create_server  # noqa: E402
 from blindspot.core.contract import load_contract  # noqa: E402
 from blindspot.drivers import make_robot  # noqa: E402
 from blindspot.log import BlackBoxLog, LogWriteError, verify  # noqa: E402
@@ -237,34 +238,66 @@ def test_concurrent_calls_all_get_their_own_answer(setup, mode):
     assert all(by_id[r.data["call_id"]] == n for n, r in results.items())
 
 
+def on_arrival(monkeypatch, number, act):
+    """Call `act` as soon as `number` tool calls have a place in the server's line."""
+    arrived, real = itertools.count(1), _Line.join
+
+    def join(self):
+        ticket = real(self)
+        if next(arrived) == number:
+            act()
+        return ticket
+
+    monkeypatch.setattr(_Line, "join", join)
+
+
+def on_cancellations(monkeypatch, number, act):
+    """Call `act` once the server knows of `number` cancelled calls."""
+    cancelled = itertools.count(1)
+
+    class Flag(threading.Event):
+        def set(self):
+            super().set()
+            if next(cancelled) == number:
+                act()
+
+    # The server makes one such event per call, and nothing else with this module.
+    monkeypatch.setattr("blindspot.agent.server.threading", SimpleNamespace(Event=Flag))
+
+
 @both_modes
-def test_cancelled_calls_finish_or_never_start(setup, mode):
-    """One call is on the robot and 20 are waiting, some not yet handed to a thread."""
+def test_cancelled_calls_finish_or_never_start(setup, mode, monkeypatch):
+    """One call is on the robot and 20 are waiting when all are cancelled.
+
+    Nothing here waits for a length of time. The limits only end a test that hangs.
+    """
     started, release, moves = threading.Event(), threading.Event(), []
     real_move = setup.robot.move
 
     def slow_move(command):
         moves.append(command.target)
         started.set()
-        assert release.wait(10)
+        assert release.wait(60)
         return real_move(command)
 
     setup.robot.move = slow_move
+    # The robot goes on only when the server knows that every call was cancelled.
+    on_cancellations(monkeypatch, 21, release.set)
     waiting = Step("move", {"target": "tray_A6", "speed_pct": 10})
 
     async def main():
+        all_there = anyio.Event()
+        on_arrival(monkeypatch, 21, all_there.set)
         async with Client(setup.server(), mode=mode) as client:
-            async with anyio.create_task_group() as group:
-                group.start_soon(call, client, MOVE)
-                while not started.is_set():
-                    await anyio.sleep(0.005)
-                for _ in range(20):
-                    group.start_soon(call, client, waiting)
-                await anyio.sleep(0.1)
-                # The direct mode waits for the server, so let go from outside.
-                threading.Timer(0.2, release.set).start()
-                group.cancel_scope.cancel()
-            with anyio.fail_after(20):
+            with anyio.fail_after(60):
+                async with anyio.create_task_group() as group:
+                    group.start_soon(call, client, MOVE)
+                    while not started.is_set():
+                        await anyio.sleep(0.005)
+                    for _ in range(20):
+                        group.start_soon(call, client, waiting)
+                    await all_there.wait()
+                    group.cancel_scope.cancel()
                 while len(setup.entries()) < 42:
                     await anyio.sleep(0.01)
 
@@ -328,8 +361,15 @@ def test_calls_run_in_the_order_they_were_sent(setup, mode, monkeypatch):
 @both_modes
 def test_too_many_waiting_calls_are_refused_and_logged(setup, mode, monkeypatch):
     monkeypatch.setattr("blindspot.agent.server._MAX_WAITING", 3)
-    slow_log(setup.log, monkeypatch)
-    results = {}
+    results, release, real_move = {}, threading.Event(), setup.robot.move
+
+    def slow_move(command):
+        assert release.wait(60)
+        return real_move(command)
+
+    # No call can end, and make room for another, before all ten have arrived.
+    setup.robot.move = slow_move
+    on_arrival(monkeypatch, 10, release.set)
 
     async def main():
         async def one(client, n):
@@ -605,7 +645,7 @@ def test_command_line_has_the_firewall_on_by_default(tmp_path):
     assert "target: the coordinates are" in results[2].data["reason"]
     assert "untrusted source" in results[3].data["reason"]
     assert "WARNING" not in errors
-    assert "firewall holds cannot be confirmed in this program" in errors
+    assert "python -m blindspot.operator" in errors
     assert "before the first move, every move and gripper call is held" in errors
     start = json.loads(path.read_text(encoding="utf-8").splitlines()[0])["payload"]
     assert start["checks"] == ["intent_firewall"]
@@ -616,7 +656,7 @@ def test_command_line_without_the_firewall_says_so(tmp_path):
     results, errors = serve_from_the_command_line(path, "--no-firewall")
     assert [r.data["status"] for r in results] == ["ok", "sent", "sent", "sent"]
     assert "WARNING: the intent firewall is OFF" in errors
-    assert "cannot be confirmed" not in errors
+    assert "wait for an operator" not in errors
     start = json.loads(path.read_text(encoding="utf-8").splitlines()[0])["payload"]
     assert start["checks"] == []
 
@@ -626,4 +666,4 @@ def test_command_line_stays_held_after_untrusted_content_before_the_first_move(t
     results, errors = serve_from_the_command_line(tmp_path / "run.jsonl", steps=steps)
     assert [r.data["status"] for r in results] == ["ok", "held", "held"]
     assert "Only an operator can clear this" in results[2].data["reason"]
-    assert "until you restart" in errors
+    assert "until an approved move has been carried out" in errors

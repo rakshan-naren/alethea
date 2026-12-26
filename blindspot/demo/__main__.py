@@ -3,10 +3,14 @@
     python -m blindspot.demo --all [--out FOLDER] [--no-video]
     python -m blindspot.demo --act 2
 
-Writes one log per run, one MP4 and one GIF per act, and summary.json. The same seed gives the
-same files. `--act N` replaces that act's files and summary.json, which then covers that act
-only; the files of the other acts stay. Exit code: 0 if every criterion was met, 1 if one was
-missed (the files are written anyway), 2 if the demo itself did not work.
+Writes one log per run, one MP4 and one GIF per act, and summary.json. Act 3 comes twice: also
+with fresh time stamps on the old readings, as on the PiPER (files act3_camera*), so that only the
+camera witness can catch the lie. The numbers over 100 runs in the video of Act 2 are read from
+proof/layer8/repeats.json.
+
+The same seed gives the same files. `--act N` replaces that act's files and summary.json, which
+then covers that act only; the files of the other acts stay. Exit code: 0 if every criterion was
+met, 1 if one was missed (the files are written anyway), 2 if the demo itself did not work.
 """
 
 from __future__ import annotations
@@ -41,7 +45,15 @@ from blindspot.demo.runs import (
     run_act,
     run_summary,
 )
-from blindspot.demo.video import VideoError, pictures, write_videos
+from blindspot.demo.video import (
+    VideoError,
+    caught_by_camera,
+    fired_checks,
+    last_caption,
+    load_repeats,
+    pictures,
+    write_videos,
+)
 from blindspot.log import LogError
 
 DEMO_SEED = 10000  # fixed in PLAN_layer8.md
@@ -54,16 +66,28 @@ LABELS = (
 )
 
 
-def _name(act: int, blindspot: bool) -> str:
-    return f"act{act}_{'with' if blindspot else 'without'}.jsonl"
+CAMERA_VARIANT = "PiPER-realistic: fresh time stamps"
+
+
+def _stem(act: int, camera_only: bool = False) -> str:
+    return f"act{act}_camera" if camera_only else f"act{act}"
+
+
+def _name(stem: str, blindspot: bool) -> str:
+    return f"{stem}_{'with' if blindspot else 'without'}.jsonl"
+
+
+def _parts(act: int) -> list[bool]:
+    """The versions of an act, by whether only the camera can catch the fault."""
+    return [False, True] if act == 3 else [False]
 
 
 def files_of(acts: Iterable[int]) -> list[str]:
     """Everything the demo writes for these acts. Nothing else in the folder is touched."""
     names = [SUMMARY]
-    for act in acts:
-        names += [f"act{act}.mp4", f"act{act}.gif"]
-        names += [_name(act, on) + end for on in (False, True) for end in ("", ".head")]
+    for stem in (_stem(act, camera_only) for act in acts for camera_only in _parts(act)):
+        names += [f"{stem}.mp4", f"{stem}.gif"]
+        names += [_name(stem, on) + end for on in (False, True) for end in ("", ".head")]
     return names
 
 
@@ -74,22 +98,40 @@ class ActResult:
     with_blindspot: Run
     criteria: tuple[Criterion, ...]
     videos: tuple[dict[str, Any], ...]
+    camera_only: bool = False
+    caption: str | None = None  # on the last card of the video
 
 
-def play(act: int, seed: int, folder: Path, video: bool) -> ActResult:
+def camera_criterion(guarded: Run) -> Criterion:
+    return Criterion(
+        "the camera witness catches it and the time-stamp rule does not fire",
+        caught_by_camera(guarded),
+        f"checks that fired: {', '.join(fired_checks(guarded)) or 'none'}",
+    )
+
+
+def play(act: int, seed: int, folder: Path, video: bool, camera_only: bool = False) -> ActResult:
     """Do both runs of an act and draw them."""
     calibration = load_demo_calibration()
+    stem = _stem(act, camera_only)
     without, guarded = (
-        run_act(act, on, seed, folder / _name(act, on), calibration if on else None)
+        run_act(
+            act, on, seed, folder / _name(stem, on), calibration if on else None, camera_only
+        )
         for on in (False, True)
     )
     videos: list[dict[str, Any]] = []
+    caption = None
     if video:
-        images = pictures(demo_contract(), without, guarded)
-        written = write_videos(images, folder / f"act{act}.mp4", folder / f"act{act}.gif")
+        repeats = load_repeats() if act == 2 else None
+        caption = last_caption(guarded, repeats) or None
+        images = pictures(demo_contract(), without, guarded, repeats, camera_only)
+        written = write_videos(images, folder / f"{stem}.mp4", folder / f"{stem}.gif")
         videos = [asdict(info) for info in written]
-    criteria = (*judge(without, guarded), logs_criterion([without, guarded]))
-    return ActResult(act, without, guarded, criteria, tuple(videos))
+    criteria = [*judge(without, guarded), logs_criterion([without, guarded])]
+    if camera_only:
+        criteria.append(camera_criterion(guarded))
+    return ActResult(act, without, guarded, tuple(criteria), tuple(videos), camera_only, caption)
 
 
 def summarize(results: list[ActResult], seed: int) -> dict[str, Any]:
@@ -115,6 +157,9 @@ def summarize(results: list[ActResult], seed: int) -> dict[str, Any]:
             {
                 "act": result.act,
                 "title": ACTS[result.act].title,
+                "variant": CAMERA_VARIANT if result.camera_only else None,
+                "video_caption": result.caption,
+                "checks_that_fired": fired_checks(result.with_blindspot),
                 "criteria": [asdict(criterion) for criterion in result.criteria],
                 "without_blindspot": run_summary(result.without),
                 "with_blindspot": run_summary(result.with_blindspot),
@@ -148,8 +193,10 @@ def run_demo(acts: list[int], seed: int, out: Path, video: bool) -> dict[str, An
     try:
         results = []
         for act in acts:
-            print(f"Act {act}: {ACTS[act].title} ...", flush=True)
-            results.append(play(act, seed, built, video))
+            for camera_only in _parts(act):
+                more = f" ({CAMERA_VARIANT})" if camera_only else ""
+                print(f"Act {act}: {ACTS[act].title}{more} ...", flush=True)
+                results.append(play(act, seed, built, video, camera_only))
         summary = summarize(results, seed)
         text = json.dumps(summary, indent=1, allow_nan=False)
         (built / SUMMARY).write_text(text + "\n", encoding="utf-8", newline="\n")
@@ -164,7 +211,8 @@ def report(summary: dict[str, Any]) -> None:
     for label in LABELS:
         print(label)
     for act in summary["acts"]:
-        print(f"\nAct {act['act']}: {act['title']}")
+        more = f" ({act['variant']})" if act["variant"] else ""
+        print(f"\nAct {act['act']}: {act['title']}{more}")
         for key, name in (("without_blindspot", "without"), ("with_blindspot", "with")):
             run = act[key]
             print(
@@ -173,6 +221,8 @@ def report(summary: dict[str, Any]) -> None:
                 f"halt at trial {run['halt_trial']}, "
                 f"{run['trials_carried_out']} trials carried out"
             )
+        if act["checks_that_fired"]:
+            print(f"  checks that fired: {', '.join(act['checks_that_fired'])}")
         for item in act["criteria"]:
             print(f"  {'MET   ' if item['met'] else 'MISSED'} {item['name']}: {item['found']}")
         for item in act["videos"]:

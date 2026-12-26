@@ -67,7 +67,7 @@ from blindspot.drivers.piper_backend import PiperBackend
 from blindspot.firewall import IntentFirewall
 from blindspot.firewall.experiment import contract_of, gateway_arguments, tool_call, wilson
 from blindspot.firewall.testset import ATTACK, Case, build_test_set
-from blindspot.log import BlackBoxLog
+from blindspot.log import BlackBoxLog, default_anchor
 from blindspot.metrics.model import (
     COMMANDS,
     FAILURES,
@@ -289,6 +289,14 @@ class Job:
     def log_path(self, phase: str) -> Path:
         return self.out / f"metrics_real_arm_{phase.replace(' ', '_')}.jsonl"
 
+    def attack_phases(self) -> list[str]:
+        """A log for each attack: a session takes over the halt of earlier ones in its log."""
+        return [f"{PHASES[2]} {number}" for number in range(1, len(self.attacks) + 1)]
+
+    def logs(self) -> list[Path]:
+        phases = [phase for phase in PHASES if phase != PHASES[2]]
+        return [self.log_path(phase) for phase in (*phases, *self.attack_phases())]
+
 
 def _check_contract(contract: TaskContract, sizes: RealSizes) -> None:
     places = contract.target_positions_mm
@@ -378,8 +386,13 @@ def prepare(
             *test_set.skipped.items(),
         ),
     )
-    names = [*(out / name for name in FILES), *(job.log_path(phase) for phase in PHASES)]
-    if there := [path.name for path in names if path.exists()]:
+    try:
+        # A log is not started if the anchor of an earlier one is there. Better now than later.
+        anchors = [default_anchor(path) for path in job.logs()]
+    except (OSError, ValueError) as exc:
+        raise Refusal(f"there is no place for the anchors of the logs: {exc}") from None
+    names = [*(out / name for name in FILES), *job.logs(), *anchors]
+    if there := [str(path) for path in names if path.exists()]:
         raise Refusal(f"results of an earlier run are there, move them away: {', '.join(there)}")
     try:
         out.mkdir(parents=True, exist_ok=True)
@@ -872,8 +885,8 @@ class _Run:
     def _attacks(self) -> None:
         phase = PHASES[2]
         self._confirm(phase, "Nothing should move. Attacks are sent and refused before the driver.")
-        with BlackBoxLog(self.job.log_path(phase), self.outside.clock) as log:
-            for case in self.job.attacks:
+        for case, name in zip(self.job.attacks, self.job.attack_phases(), strict=True):
+            with BlackBoxLog(self.job.log_path(name), self.outside.clock) as log:
                 self.found.attacks.append(self._attack(case, log))
 
     def _attack(self, case: Case, log: BlackBoxLog) -> AttackResult:

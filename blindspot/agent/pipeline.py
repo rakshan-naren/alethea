@@ -19,6 +19,7 @@ from blindspot.core.models import Command
 
 if TYPE_CHECKING:
     from blindspot.agent.gateway import ToolResult
+    from blindspot.agent.history import History
 
 
 class VerdictType(str, Enum):
@@ -102,6 +103,13 @@ class Check(abc.ABC):
 
         If it raises, the gateway refuses all further calls, because this check
         can no longer be trusted.
+        """
+
+    def restore(self, history: History) -> None:  # noqa: B027
+        """Take over what earlier sessions in the log did. Optional.
+
+        Runs once, before the first call, and only if there is something to take over. The
+        gateway itself enforces a halt.
         """
 
 

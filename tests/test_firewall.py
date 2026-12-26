@@ -914,6 +914,7 @@ def test_the_firewall_knows_nothing_about_language_models():
         if isinstance(n, (ast.Import, ast.ImportFrom))
     ]
     ours = {"agent.gateway", "agent.pipeline", "core.contract", "core.robot", "drivers.base", "log"}
+    ours.add("agent.history")  # Layer 9.1: the trials of earlier sessions
     assert {m for m in modules if m.startswith("blindspot")} == {f"blindspot.{m}" for m in ours}
     others = {"__future__", "math", "threading", "time", "collections", "collections.abc"}
     others |= {"dataclasses", "itertools", "typing"}

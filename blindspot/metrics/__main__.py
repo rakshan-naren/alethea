@@ -86,7 +86,7 @@ def main(argv: list[str] | None = None, outside: real_arm.Outside | None = None)
         print(f"the measurement did not work: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 2
     print(report.title)
-    for metric in report.metrics:
+    for metric in (*report.metrics, *(report.wider.metrics if report.wider else ())):
         print(
             f"  {metric.verdict:9} {metric.name}: {metric.shown} "
             f"(target: {metric.target}; {metric.label.value})"

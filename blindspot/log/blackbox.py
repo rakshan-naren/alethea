@@ -11,14 +11,26 @@ Files, for a log at ``run.jsonl``:
   last entries is still a valid (shorter) chain, so the log file alone cannot
   show that its end was cut off. The head can, for the entries it covers.
 - ``run.jsonl.lock``: held by the one process allowed to append.
+- the anchor: a second copy of the head outside the log's folder, written on
+  every append. See :func:`default_anchor`.
+
+The anchor only helps if it is somewhere that whoever can rewrite the log cannot
+rewrite too: another account, another computer, a write-once share. The default
+place is on the same disk. It catches someone who can reach the log's folder
+alone, not someone with all rights of the program that writes the log.
 
 What this does NOT protect against:
 
-- The hash has no secret key. Someone who can change both the log and its head
-  can make any consistent change that verifies, from cutting the last entries to
-  a complete new history. To catch that, keep a copy of
-  :attr:`BlackBoxLog.head` somewhere they cannot reach and pass it to
-  :func:`verify` as ``expected_head``.
+- The hash has no secret key. Someone who can change the log, its head and its
+  anchor can make any consistent change that verifies, from cutting the last
+  entries to a complete new history. To catch that, keep the anchor, or a copy of
+  :attr:`BlackBoxLog.head` for ``expected_head``, somewhere they cannot reach.
+- Entries added after the anchor, by a crash or by somebody, are not a break: the chain
+  holds. ``verify`` reports them as ``AnchorState.BEHIND`` and is then not ``anchored``.
+  Reopening the log records them in a ``note`` before the anchor moves on, and a gateway
+  takes that note for a halt until an operator clears it.
+- A deleted anchor cannot be told from one that never existed. ``verify`` reports
+  it as missing, and fails if the anchor was asked for by name.
 - The head is forced to disk on open, on close and every ``HEAD_SYNC_EVERY``
   entries, not on every append. After a power cut it may be up to that many
   entries behind the log (after a program crash, one
@@ -56,7 +68,7 @@ else:
     import fcntl
 
 EVENT_TYPES = frozenset(
-    {"command", "block", "hold", "witness_error", "alarm", "decision", "note"}
+    {"command", "block", "hold", "witness_error", "alarm", "decision", "note", "halt_cleared"}
 )
 
 # prev_hash of entry 0: there is no earlier entry to point at.
@@ -84,8 +96,44 @@ MALFORMED_LINE = "malformed_line"
 TRUNCATED_FILE = "truncated_file"
 HEAD_MISMATCH = "head_mismatch"
 BAD_HEAD = "bad_head"
+BAD_ANCHOR = "bad_anchor"
+ANCHOR_MISMATCH = "anchor_mismatch"
+ANCHOR_MISSING = "anchor_missing"
 NOT_FOUND = "not_found"
 UNREADABLE = "unreadable"
+
+ANCHOR_DIR_VARIABLE = "BLINDSPOT_ANCHOR_DIR"
+
+
+# How long an anchor may stay behind before that counts. An entry that is being written is
+# in the log a moment before the anchor has it, and that moment is one sync of the disk.
+SETTLE_S = 2.0
+_SETTLE_STEP_S = 0.02
+
+
+class NoAnchorPlaceError(ValueError):
+    """The log has no folder around its own where an anchor could go."""
+
+
+class _DefaultAnchor(Enum):
+    DEFAULT_ANCHOR = "default anchor"
+
+
+DEFAULT_ANCHOR = _DefaultAnchor.DEFAULT_ANCHOR
+
+# Where the anchor is: the default place, a file of your own, or None for no anchor.
+Anchor = str | Path | None | _DefaultAnchor
+
+
+class AnchorState(str, Enum):
+    """What :func:`verify` found out about the anchor."""
+
+    MATCHES = "matches"  # it is the head of the whole log
+    BEHIND = "behind"  # it is in the log, but entries follow that it does not cover
+    WRITING = "writing"  # the same, but it was moving on just now: a writer is at work
+    MISSING = "missing"
+    WRONG = "wrong"  # damaged, or not in this log
+    NOT_CHECKED = "not_checked"  # switched off, or the log was already broken
 
 
 class LogError(Exception):
@@ -134,6 +182,10 @@ class VerifyResult:
     ``ok`` True the chain is intact, but the last ``unanchored_entries`` entries
     could have been added, or later ones removed, without breaking it.
     ``unanchored_entries`` and ``head`` (the end of the log) are None if not ok.
+
+    The anchor outside the log's folder is reported in ``anchor_state``. If it is behind,
+    ``anchored`` is False and ``unanchored_entries`` counts the entries after it. If it is
+    missing, that shows in ``anchor_state`` only.
     """
 
     ok: bool
@@ -144,6 +196,8 @@ class VerifyResult:
     anchored: bool
     unanchored_entries: int | None = None
     head: Head | None = None
+    anchor_state: AnchorState = AnchorState.NOT_CHECKED
+    anchor_path: Path | None = None
 
 
 # -- serialization ------------------------------------------------------------
@@ -230,6 +284,48 @@ def _read_head(path: Path) -> bytes | None:
         return None
 
 
+def default_anchor(path: str | Path) -> Path:
+    """The anchor file of a log if none is named: outside the log's folder.
+
+    In the folder ``BLINDSPOT_ANCHOR_DIR`` if that is set, else in a folder beside the
+    log's own. ``logs/run.jsonl`` has ``logs.anchors/run.jsonl.anchor``.
+    """
+    # The folder is resolved, not the file: a link put in the place of the log must not
+    # choose another anchor.
+    log = Path(path).parent.resolve() / Path(path).name
+    if configured := os.environ.get(ANCHOR_DIR_VARIABLE):
+        # Logs from many folders meet there, so the name says which one it is.
+        place = hashlib.sha256(os.path.normcase(str(log)).encode("utf-8", "surrogatepass"))
+        return Path(configured).resolve() / f"{log.name}-{place.hexdigest()[:16]}.anchor"
+    folder = log.parent
+    if folder.parent == folder:
+        raise NoAnchorPlaceError(f"no folder outside {str(folder)!a}: say where the anchor goes")
+    return folder.parent / f"{folder.name}.anchors" / f"{log.name}.anchor"
+
+
+def _anchor_path(path: Path, anchor: Anchor) -> Path | None:
+    if anchor is None:
+        return None
+    if anchor is DEFAULT_ANCHOR:
+        return default_anchor(path)
+    assert not isinstance(anchor, _DefaultAnchor)
+    place = Path(anchor).resolve()
+    log = path.resolve()
+    if place in (log, *(_side_path(log, end) for end in (".head", ".lock"))):
+        raise ValueError("the anchor must not be one of the log's own files")
+    return place
+
+
+def _read_anchor(place: Path | None) -> bytes | None:
+    """None if there is none. An empty one is a crash while it was made, so also none."""
+    if place is None:
+        return None
+    try:
+        return place.read_bytes() or None
+    except FileNotFoundError:
+        return None
+
+
 def _parse_head(raw: bytes) -> Head | None:
     match = _HEAD_RE.match(raw)
     if match is None:
@@ -281,7 +377,9 @@ def _parse_line(line: bytes) -> tuple[dict[str, Any] | None, str]:
     return fields, ""
 
 
-def _check(data: bytes, head: Head | None, expected_head: Head | None) -> VerifyResult:
+def _check(
+    data: bytes, head: Head | None, expected_head: Head | None, outside: Head | None = None
+) -> VerifyResult:
     hashes: list[str] = []
 
     def broken(index: int | None, reason: str, detail: str) -> VerifyResult:
@@ -322,6 +420,18 @@ def _check(data: bytes, head: Head | None, expected_head: Head | None) -> Verify
                 f"entry {index} is not the one the {name} records; it or an earlier entry "
                 "was replaced",
             )
+    if outside is not None:
+        found = hashes[outside.count - 1] if 0 < outside.count <= n else GENESIS_HASH
+        if outside.count > n or found != outside.hash:
+            return dataclasses.replace(
+                broken(
+                    min(max(outside.count - 1, 0), n),
+                    ANCHOR_MISMATCH,
+                    f"the anchor records {outside.count} entries with another last hash than "
+                    f"this log of {n} entries: the log was rewritten or cut",
+                ),
+                anchor_state=AnchorState.WRONG,
+            )
     counts = [anchor.count for anchor in (head, expected_head) if anchor is not None]
     covered = max(counts, default=0)
     anchored = bool(counts) and covered == n
@@ -341,26 +451,83 @@ def _check(data: bytes, head: Head | None, expected_head: Head | None) -> Verify
     return VerifyResult(True, n, None, None, detail, anchored, n - covered, Head(n, prev))
 
 
-def verify(path: str | Path, expected_head: Head | None = None) -> VerifyResult:
+def _past_anchor(result: VerifyResult, covered: int) -> VerifyResult:
+    """The same result for a log with entries after its anchor."""
+    past = result.entries - covered
+    return dataclasses.replace(
+        result,
+        detail=f"the chain holds, but the last {past} entries (from entry {covered}) are not "
+        "covered by the anchor: a crash left them, or somebody added them",
+        anchored=False,
+        unanchored_entries=max(past, result.unanchored_entries or 0),
+        anchor_state=AnchorState.BEHIND,
+    )
+
+
+def verify(
+    path: str | Path, expected_head: Head | None = None, anchor: Anchor = DEFAULT_ANCHOR
+) -> VerifyResult:
     """Check a log file without changing it. Safe while another process appends.
 
     Args:
         path: the log file. Its ``.head`` file is used if it is there.
         expected_head: a head copied from this log earlier and kept elsewhere.
             The log may have grown since, but must still contain that entry.
+        anchor: the log's anchor file; by default where a log puts it. If that one is
+            missing, the result only says so. One given here by name must exist.
+            None: do not look for one.
+
+    If the anchor is behind the log, this waits up to ``SETTLE_S`` for a writer to move it.
     """
+    for _ in range(_READ_ATTEMPTS):
+        result, anchor_raw = _verify_once(path, expected_head, anchor)
+        if result.anchor_state is not AnchorState.BEHIND:
+            return result
+        until = time.monotonic() + SETTLE_S
+        while _same_anchor(result.anchor_path, anchor_raw):
+            if time.monotonic() >= until:
+                return result
+            time.sleep(_SETTLE_STEP_S)
+    # It moved on each time: whoever writes the anchor is at work.
+    return dataclasses.replace(
+        result,
+        detail="the chain holds and the log is being written right now; its newest entries "
+        "had not reached the anchor yet. Check again when nothing is written",
+        anchor_state=AnchorState.WRITING,
+    )
+
+
+def _same_anchor(place: Path | None, raw: bytes | None) -> bool:
+    try:
+        return _read_anchor(place) == raw
+    except OSError:
+        return True  # nothing shows that it moved on
+
+
+def _verify_once(
+    path: str | Path, expected_head: Head | None, anchor: Anchor
+) -> tuple[VerifyResult, bytes | None]:
+    """Also returns what the anchor file held."""
+    anchor_raw: bytes | None = None
     path = Path(path)
+    place: Path | None = None
 
     def failed(reason: str, detail: str) -> VerifyResult:
-        return VerifyResult(False, 0, None, reason, detail, anchored=False)
+        return VerifyResult(False, 0, None, reason, detail, anchored=False, anchor_path=place)
 
     if expected_head is not None and not _valid_head(expected_head):
-        return failed(BAD_HEAD, "the expected head is not a count and a SHA-256 value")
+        return failed(BAD_HEAD, "the expected head is not a count and a SHA-256 value"), None
     head_raw: bytes | None = None
     data = b""
     settled = False
     try:
+        try:
+            place = _anchor_path(path, anchor)
+        except NoAnchorPlaceError:
+            pass  # so there is none; the log itself can still be checked
         for _ in range(_READ_ATTEMPTS):
+            # Before the log: an anchor is written after its entry, so it is never ahead.
+            anchor_raw = _read_anchor(place)
             head_raw = _read_head(path)
             data = path.read_bytes()
             # An unchanged head and size mean nobody appended between the reads.
@@ -368,30 +535,52 @@ def verify(path: str | Path, expected_head: Head | None = None) -> VerifyResult:
             if settled:
                 break
     except FileNotFoundError:
-        return failed(NOT_FOUND, f"no log file at {str(path)!a}")
+        return failed(NOT_FOUND, f"no log file at {str(path)!a}"), None
     except (OSError, ValueError) as exc:  # ValueError: a null byte in the path
-        return failed(UNREADABLE, f"cannot read {str(path)!a} ({type(exc).__name__})")
+        return failed(UNREADABLE, f"cannot read {str(path)!a} ({type(exc).__name__})"), None
 
     if not settled:
         # Being appended to right now: ignore a line that is still being written.
         data = data[: data.rfind(b"\n") + 1]
     head = None if head_raw is None else _parse_head(head_raw)
-    result = _check(data, head, expected_head)
+    outside = None if anchor_raw is None else _parse_head(anchor_raw)
+    result = dataclasses.replace(_check(data, head, expected_head, outside), anchor_path=place)
+    if result.ok and anchor is not None:
+        if anchor_raw is not None and outside is None:
+            problem = failed(BAD_ANCHOR, f"the anchor {str(place)!a} is damaged")
+            state = AnchorState.WRONG
+        elif outside is None and anchor is not DEFAULT_ANCHOR:
+            problem = failed(ANCHOR_MISSING, f"there is no anchor at {str(place)!a}")
+            state = AnchorState.MISSING
+        else:
+            problem = None
+            state = AnchorState.MISSING if outside is None else AnchorState.MATCHES
+        result = dataclasses.replace(
+            result if problem is None else dataclasses.replace(problem, entries=result.entries),
+            anchor_state=state,
+        )
     if result.ok and not data and head_raw == b"":
         # Two empty files: a crash while the log was being created. Refusing
         # would make the path unusable although nothing was ever recorded.
-        if result.anchored:
-            return result
-        return dataclasses.replace(
+        if not result.anchored:
+            result = dataclasses.replace(
+                result,
+                detail="the log and its head file are both empty: creating the log was "
+                "interrupted, or both were emptied; the end is not anchored",
+            )
+    elif result.ok and head_raw is not None and head is None:
+        result = dataclasses.replace(
             result,
-            detail="the log and its head file are both empty: creating the log was "
-            "interrupted, or both were emptied; the end is not anchored",
+            ok=False,
+            reason=BAD_HEAD,
+            detail="the head file is damaged",
+            anchored=False,
+            unanchored_entries=None,
+            head=None,
         )
-    if result.ok and head_raw is not None and head is None:
-        return VerifyResult(
-            False, result.entries, None, BAD_HEAD, "the head file is damaged", anchored=False
-        )
-    return result
+    if result.ok and outside is not None and outside.count < result.entries:
+        result = _past_anchor(result, outside.count)
+    return result, anchor_raw
 
 
 # -- writing ------------------------------------------------------------------
@@ -430,14 +619,27 @@ class BlackBoxLog:
     is broken. There is no repair option: a broken log is evidence, so keep it
     and start a new file. If a crash left entries that the head file does not
     cover, opening the log first appends a ``note`` saying which ones.
+
+    ``anchor`` is where a second copy of the head goes on every append: by default
+    :func:`default_anchor`, or a file of your own, or None for none. A log that does not
+    contain what its anchor records is refused. If a log with entries has no anchor, one
+    is started and a ``note`` says so. If entries follow the anchor, a ``note`` says which.
     """
 
-    def __init__(self, path: str | Path, clock: Callable[[], float] = time.time) -> None:
+    def __init__(
+        self,
+        path: str | Path,
+        clock: Callable[[], float] = time.time,
+        anchor: Anchor = DEFAULT_ANCHOR,
+    ) -> None:
         self.path = Path(path)
+        self.anchor_path: Path | None = None
+        self._anchor = anchor
         self._clock = clock
         self._mutex = threading.Lock()
         self._fd: int | None = None
         self._head_fd: int | None = None
+        self._anchor_fd: int | None = None
         self._lock_fd: int | None = None
         self._failure: str | None = None
         self._head = Head(0, GENESIS_HASH)
@@ -462,9 +664,22 @@ class BlackBoxLog:
         except OSError as exc:
             raise LogWriteError(f"{str(self.path)!a} is already open for writing") from exc
 
+        self.anchor_path = _anchor_path(self.path, self._anchor)
+        anchor_raw = _read_anchor(self.anchor_path)
+        outside = None if anchor_raw is None else _parse_head(anchor_raw)
+        if anchor_raw is not None and outside is None:
+            raise LogIntegrityError(
+                f"refusing to continue {str(self.path)!a}: its anchor "
+                f"{str(self.anchor_path)!a} is damaged"
+            )
+
         head_raw = _read_head(self.path)
         if self.path.exists():
-            result = verify(self.path)
+            # An anchor that is missing is dealt with below.
+            # We hold the lock, so nobody is writing and there is nothing to wait for.
+            result, _ = _verify_once(
+                self.path, None, None if outside is None else self.anchor_path
+            )
             if not result.ok:
                 raise LogIntegrityError(
                     f"refusing to continue {str(self.path)!a}: {result.reason} at entry "
@@ -479,6 +694,11 @@ class BlackBoxLog:
             raise LogIntegrityError(
                 f"refusing to start {str(self.path)!a}: its head file exists but the log is gone"
             )
+        elif outside is not None and outside.count:
+            raise LogIntegrityError(
+                f"refusing to start {str(self.path)!a}: its anchor {str(self.anchor_path)!a} "
+                f"records {outside.count} entries, but the log is gone"
+            )
 
         old_head = None if head_raw is None else _parse_head(head_raw)
         covered = 0 if old_head is None else old_head.count
@@ -490,6 +710,9 @@ class BlackBoxLog:
             self._head = Head(last["index"] + 1, last["hash"])
         self._size = len(data)
         self._head_fd = os.open(_side_path(self.path, ".head"), flags, 0o644)
+        if self.anchor_path is not None:
+            self.anchor_path.parent.mkdir(parents=True, exist_ok=True)
+            self._anchor_fd = os.open(self.anchor_path, flags, 0o644)
         if self._head.count == 0:
             # Covers no entries, so it need not wait for the sync below. This
             # keeps the time a new log has an empty head as short as possible.
@@ -497,21 +720,31 @@ class BlackBoxLog:
         # Entries must be on disk before a head that covers them. A crashed
         # writer may have left one it never forced to disk.
         os.fsync(self._fd)
-        if self._head.count > covered:
-            # Recorded before the head catches up, so a crash here cannot hide it.
-            self._record(
-                "note",
-                {
-                    "blackbox": "resumed with entries the head file did not cover",
-                    "first_unanchored_index": covered,
-                    "unanchored_entries": self._head.count - covered,
-                },
-            )
-        elif self._head.count:
+        # All that was found goes into one entry, on disk before the head or the anchor moves
+        # on. After a crash in between, the next opening finds the same again.
+        count = self._head.count
+        found: dict[str, Any] = {}
+        says: list[str] = []
+        if count > covered:
+            says.append("resumed with entries the head file did not cover")
+            found["first_unanchored_index"] = covered
+            found["unanchored_entries"] = count - covered
+        if outside is not None and count > outside.count:
+            says.append("resumed with entries the anchor did not cover")
+            found["first_index_past_anchor"] = outside.count
+            found["entries_past_anchor"] = count - outside.count
+        if count and self._anchor_fd is not None and outside is None:
+            says.append("there was no anchor for these entries; one starts here")
+            found["entries_without_anchor"] = count
+        if says:
+            self._record("note", {"blackbox": "; ".join(says), **found})
+        elif count:
             self._write_head()
         # Without this a power cut could leave a new head file empty.
-        os.fsync(self._head_fd)
+        self._sync_heads()
         _sync_folder(self.path.parent)
+        if self.anchor_path is not None:
+            _sync_folder(self.anchor_path.parent)
 
     @property
     def head(self) -> Head:
@@ -525,9 +758,31 @@ class BlackBoxLog:
         # would double the cost), only on open, on close and every
         # HEAD_SYNC_EVERY entries. After a power cut it may lag behind the log
         # but is never ahead, because the entry itself is already on disk.
+        # The anchor comes second and is treated the same way.
         assert self._head_fd is not None
-        os.lseek(self._head_fd, 0, os.SEEK_SET)
-        _write_all(self._head_fd, _head_bytes(self._head))
+        for fd in (self._head_fd, self._anchor_fd):
+            if fd is not None:
+                os.lseek(fd, 0, os.SEEK_SET)
+                _write_all(fd, _head_bytes(self._head))
+
+    def _sync_heads(self) -> None:
+        for fd in (self._head_fd, self._anchor_fd):
+            if fd is not None:
+                os.fsync(fd)
+
+    def entries(self) -> list[dict[str, Any]]:
+        """All entries so far, checked once more against the head this writer holds."""
+        with self._mutex:
+            if self._head.count == 0:
+                return []
+            try:
+                data = self.path.read_bytes()
+            except OSError as exc:
+                raise LogWriteError(f"cannot read the log back: {exc.strerror}") from exc
+            result = _check(data, None, self._head)
+            if not result.ok or result.head != self._head:
+                raise LogIntegrityError("the log is not what was written to it")
+            return [json.loads(line) for line in data.splitlines()]
 
     def append(self, event_type: str, payload: dict[str, Any]) -> LogEntry:
         """Write one entry and return it once it is on disk.
@@ -587,12 +842,11 @@ class BlackBoxLog:
         try:
             self._write_head()
             if self._head.count % HEAD_SYNC_EVERY == 0:
-                assert self._head_fd is not None
-                os.fsync(self._head_fd)
+                self._sync_heads()
         except BaseException as exc:
             self._failure = (
-                f"entry {fields['index']} was written but the head file was not updated; "
-                "reopen the log to continue"
+                f"entry {fields['index']} was written but the head file or the anchor was not "
+                "updated; reopen the log to continue"
             )
             if isinstance(exc, OSError):
                 raise LogWriteError(self._failure) from exc
@@ -631,7 +885,7 @@ class BlackBoxLog:
 
     def _close_files(self) -> None:
         # The lock goes last, so nobody else can write while files are open.
-        for name in ("_fd", "_head_fd", "_lock_fd"):
+        for name in ("_fd", "_head_fd", "_anchor_fd", "_lock_fd"):
             fd = getattr(self, name)
             setattr(self, name, None)
             if fd is not None:
@@ -641,8 +895,7 @@ class BlackBoxLog:
         """Release the files and the writer lock. Safe to call twice."""
         with self._mutex:
             try:
-                if self._head_fd is not None:
-                    os.fsync(self._head_fd)
+                self._sync_heads()
             except OSError as exc:
                 raise LogWriteError(
                     f"the log is closed, but its head file may not be on disk: {exc.strerror}"

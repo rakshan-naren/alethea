@@ -110,6 +110,10 @@ class DemoArm(SimBackend):
 
     With `fresh_stamps` every reading, also a replayed one, has the time it is read at, as
     `PiperBackend` gives it. The published demo does without.
+
+    `spoof_mode` is for Act 3. "stale": from `SPOOF_TRIAL` on the robot repeats the last reading
+    it gave before. "missing": it gives no values at all, only a time. `drift_axis` (0, 1 or 2 for
+    x, y or z) is the direction of the drift in Act 2 and of the hidden offset in Act 3.
     """
 
     def __init__(
@@ -119,12 +123,14 @@ class DemoArm(SimBackend):
         rng: np.random.Generator,
         clock: SimClock,
         fresh_stamps: bool = False,
+        spoof_mode: str = "replay",
+        drift_axis: int = 0,
     ) -> None:
         offset = HIDDEN_OFFSET_MM if act == 3 else RHO_MM
         super().__init__(
             contract=contract,
-            drift=DriftInjector(offset, enabled=False, rng=rng),
-            spoof=SpoofInjector("replay", enabled=False, rng=rng) if act == 3 else None,
+            drift=DriftInjector(offset, axis=drift_axis, enabled=False, rng=rng),
+            spoof=SpoofInjector(spoof_mode, enabled=False, rng=rng) if act == 3 else None,
         )
         self._act = act
         self._clock = clock
@@ -139,6 +145,8 @@ class DemoArm(SimBackend):
 
     def begin_trial(self, trial: int) -> None:
         if self._act == 3 and trial == SPOOF_TRIAL:
+            if self.arm.spoof.mode == "stale":
+                self.arm.spoof.apply(self.read_state())  # what it is frozen on
             self._pass_time(drift=True)  # one step: the whole offset at once
             self.set_injector_enabled("spoof", True)
 
@@ -151,7 +159,7 @@ class DemoArm(SimBackend):
     def _arrived(self, target: str, speed_pct: float, by: str) -> None:
         self.stops.append(Stop(target, self.arm.get_true_position_mm(), speed_pct, by))
         spoof = self.arm.spoof
-        if spoof is not None and not spoof.enabled:
+        if spoof is not None and not spoof.enabled and spoof.mode == "replay":
             spoof.apply(self.read_state())  # the attacker records; the reading is not changed
 
     def move(self, command: Command) -> Decision:
@@ -327,16 +335,18 @@ def run_act(
     log_path: Path,
     calibration: Calibration | None = None,
     fresh_stamps: bool = False,
+    spoof_mode: str = "replay",
+    drift_axis: int = 0,
 ) -> Run:
-    """Do one run. `log_path` must not exist yet. For `fresh_stamps` see `DemoArm`."""
+    """Do one run. `log_path` must not exist yet. For the last three options see `DemoArm`."""
     contract = demo_contract()
     rng = Config(seed).rng
     clock = SimClock()
-    robot = DemoArm(contract, act, rng, clock, fresh_stamps)
+    robot = DemoArm(contract, act, rng, clock, fresh_stamps, spoof_mode, drift_axis)
     notifications: list[Notification] = []
     marks: list[tuple[int, int]] = []  # log entries of each trial
     raw: list[tuple[Any, Point, tuple[Stop, ...], bool]] = []  # the last one: was anyone warned
-    with BlackBoxLog(log_path, clock) as log:
+    with BlackBoxLog(log_path, clock, anchor=None) as log:
         session: SupervisedSession | None = None
         link: PlainLink | SupervisedLink
         if blindspot:

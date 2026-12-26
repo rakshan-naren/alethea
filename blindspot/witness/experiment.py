@@ -186,9 +186,20 @@ class Detection:
 
 
 def detect(
-    calibration: Calibration, sigma_mm: float, rho_mm: float, runs: int, cap: int, seed: int
+    calibration: Calibration,
+    sigma_mm: float,
+    rho_mm: float,
+    runs: int,
+    cap: int,
+    seed: int,
+    axis: int = 0,
+    offset_mm: Callable[[int], float] | None = None,
 ) -> Detection:
-    """Run drift along x until each run alarms or reaches `cap` trials."""
+    """Run a drift until each run alarms or reaches `cap` trials.
+
+    It goes along `axis`, x by default. `offset_mm` gives how far the arm is off in trial n, for a
+    drift that is not steady. Without it that is n * rho.
+    """
     rng = Config(seed).rng
     noise, threshold = calibration.noise, calibration.threshold
     state = np.zeros((runs, 3))
@@ -201,7 +212,8 @@ def detect(
         errors = gaussian_errors(rng, sigma_mm, (runs,))
         twin_state, twin = advance(twin_state, noise.standardize(errors), threshold.k)
         twin_alarmed |= twin > threshold.h
-        errors[:, 0] -= trial * rho_mm  # claimed minus observed: the arm is ahead of the claim
+        off = trial * rho_mm if offset_mm is None else offset_mm(trial)
+        errors[:, axis] -= off  # claimed minus observed: the arm is ahead of the claim
         state, statistic = advance(state, noise.standardize(errors), threshold.k)
         new = (statistic > threshold.h) & ~done
         trials[new] = trial
@@ -490,7 +502,10 @@ def run_session(
         names = [names[int(i)] for i in rng.integers(0, len(names) - 1, size=trials)]
     elif order is not None:
         names = list(order)
-    with tempfile.TemporaryDirectory() as folder, BlackBoxLog(Path(folder) / "run.jsonl") as log:
+    with (
+        tempfile.TemporaryDirectory() as folder,
+        BlackBoxLog(Path(folder) / "run.jsonl", anchor=None) as log,
+    ):
         if order is None:
             gateway, _, check = open_witnessed_gateway(
                 robot, contract, log, witness, calibration, clock=clock

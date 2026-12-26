@@ -29,6 +29,11 @@ agent = [
 witness = [
     "opencv-python-headless>=5,<6",
 ]
+# The optional Act 1b, with a real language model. Written against the 2.25 API.
+llm = [
+    "blindspot[agent]",
+    "anthropic>=2.25,<3",
+]
 # For scripts/visual_proof.py. Also needs: python -m playwright install chromium
 # It runs the Layer 3 tests, which use the real SDK code on a virtual bus.
 proof = [
@@ -39,7 +44,7 @@ proof = [
 # Everything the full test suite, the demo and the metrics need (`proof` brings in `piper`).
 # The browser tests also need: python -m playwright install chromium
 dev = [
-    "blindspot[agent,proof,witness]",
+    "blindspot[agent,llm,proof,witness]",
     "pytest",
     "ruff",
 ]

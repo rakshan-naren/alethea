@@ -42,6 +42,7 @@ from enum import Enum
 from typing import Any
 
 from blindspot.agent.gateway import Gateway, ToolResult, _text
+from blindspot.agent.history import History, record_halt_cleared
 from blindspot.agent.pipeline import Check, Pipeline, ToolCall, Verdict, describe_error
 from blindspot.core.contract import TaskContract
 from blindspot.core.models import Command, Decision, DecisionType
@@ -87,8 +88,9 @@ class Notification:
 
 
 # Called at the end of each halt or pause, with the gateway still busy. It must return soon and
-# must not wait for another thread that uses the gateway or the policy. If it raises, that is
-# logged and nothing else changes: a halt stays a halt.
+# must not wait for another thread that uses the gateway or the policy. A halt that a new
+# session takes over from an earlier one is told while that session is being opened. If it
+# raises, that is logged and nothing else changes: a halt stays a halt.
 Notifier = Callable[[Notification], None]
 
 
@@ -163,7 +165,7 @@ class PolicyCheck(Check):
         until a move has been carried out.
 
         Raises, and leaves the halt, if the note cannot be logged, during a response, or if
-        the gateway has closed: that needs a new session.
+        the gateway has closed: that needs a new session, which takes the halt over.
         """
         if not isinstance(note, str) or not note.strip():
             raise ValueError("say who resumes and why")
@@ -174,9 +176,10 @@ class PolicyCheck(Check):
                 return False
             if self._gateway_closed:
                 raise RuntimeError("the gateway is closed: open a new session")
-            entry = {"policy": "resumed", "was": self._halted, "note": _text(note)}
-            self._log.append("note", entry)
+            # The clear is the last entry: if it, or one before it, fails, the halt stays,
+            # here and in the log.
             self._witness.acknowledge(note)
+            record_halt_cleared(self._log, _text(self._halted), _text(note), policy="resumed")
             self._stop_agent("an operator let the work go on after a halt")
             self._suspect = False
             self._alarmed.clear()
@@ -185,6 +188,13 @@ class PolicyCheck(Check):
             self._told = False
             self._halted = None
             return True
+
+    def take_over(self, halted: str) -> None:
+        """Go on with a halt of an earlier session, and tell the operator about it."""
+        with self._lock:
+            self._halted = halted
+            self._arm = "not moved by the policy in this session"
+            self._tell(None)
 
     def gateway_closed(self, reason: str, unseen: bool = False) -> None:
         """Called by `SupervisedGateway` if it closed by itself. Never moves the arm.
@@ -530,6 +540,24 @@ class SupervisedGateway(Gateway):
         self._not_recorded: str | None = None  # the call that broke the log
         super().__init__(*args, **kwargs)
 
+    def _restore(self, history: History) -> None:
+        super()._restore(history)
+        if history.halted is not None and self._policy in self._pipeline.checks:
+            # From here on there is one halt, and it is the policy's.
+            self._policy.take_over(history.halted)
+            self._halt = None
+
+    @property
+    def halted(self) -> str | None:
+        return self._halt if self._halt is not None else self._policy.halted
+
+    def clear_halt_between_calls(self, note: str) -> bool:
+        if self._halt is not None:  # only if the policy is not one of the checks
+            return super().clear_halt_between_calls(note)
+        if self._policy.halted is not None and self._closed_reason is not None:
+            raise RuntimeError("the gateway is closed: open a new session")
+        return self._policy.resume(note)
+
     def close(self) -> None:
         if self._closed_reason is None and self._running_turn() is None:
             self._closed_by_operator = True
@@ -554,6 +582,7 @@ class SupervisedGateway(Gateway):
         if isinstance(call, ToolResult) and not self._closed_by_operator:
             self._not_recorded = f"call {call.call_id} could not be recorded"
             self._close(self._not_recorded)
+            self._note_closed(call.call_id, error="the call could not be recorded")
         return call
 
     def _end(self, *args: Any, **details: Any) -> ToolResult:

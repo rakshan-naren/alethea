@@ -11,6 +11,10 @@ Calls run one at a time, in the order they arrive. Opening a gateway writes a
 `note` with the contract, the backend and the checks, so the log shows which
 limits applied to the calls after it.
 
+A halt, and the number of trials done, outlast a session: they are read back from the log
+(`blindspot.agent.history`). While there is a halt, every kind of gateway refuses moves and
+gripper calls, whatever checks it has. Only `clear_halt`, for the operator, ends it.
+
 There is no MCP code here. `blindspot.agent.server` puts it behind MCP.
 """
 
@@ -29,8 +33,15 @@ from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
 from enum import Enum
 from types import MappingProxyType
-from typing import Any, Literal
+from typing import Any, Literal, TypeVar
 
+from blindspot.agent.history import (
+    INTERRUPTED,
+    XYZ_TARGET,
+    History,
+    read_history,
+    record_halt_cleared,
+)
 from blindspot.agent.pipeline import (
     CheckRecord,
     Pipeline,
@@ -46,8 +57,10 @@ from blindspot.log import BlackBoxLog, LogPayloadError, to_payload
 
 TOOLS = ("get_task", "read_state", "move", "gripper")
 
-# Target label of a move given as coordinates. Not a name from the contract.
-XYZ_TARGET = "(xyz)"
+T = TypeVar("T")
+
+# These do nothing to the arm, so they stay allowed during a halt.
+READS = ("get_task", "read_state")
 
 _MAX_ARGUMENT_TEXT = 2000
 _MAX_TEXT = 500
@@ -260,7 +273,8 @@ class Gateway:
     (already connected and enabled) and the log. While a gateway is open, no other
     one can be opened on the same robot or log object: `close()` it first.
 
-    Raises `LogError` if the start of the session cannot be recorded.
+    Raises `LogError` if the start of the session cannot be recorded, or if the earlier
+    sessions in the log cannot be read back.
     """
 
     def __init__(
@@ -284,6 +298,8 @@ class Gateway:
         self._calls = 0
         self._turn: _Turn | None = None
         self._closed_reason: str | None = None
+        self._halt: str | None = None
+        self._unlogged_close: dict[str, Any] | None = None  # a note the log did not take
         with _live_mutex:
             if any(other._robot is robot or other._log is log for other in _live):
                 raise ValueError("another open gateway already uses this robot or log")
@@ -293,6 +309,7 @@ class Gateway:
         # could not be recorded.
         self._session = str(log.head.count)
         try:
+            history = read_history(log, self._contract)
             log.append(
                 "note",
                 {
@@ -303,9 +320,25 @@ class Gateway:
                     "checks": [_text(check.name, 100) for check in self._pipeline.checks],
                 },
             )
+            if history:
+                log.append(
+                    "note",
+                    {
+                        "gateway": "session_restored",
+                        "session": self._session,
+                        "halted": history.halted,
+                        "trials_done": history.trials,
+                    },
+                )
+                self._restore(history)
         except BaseException:
             self._release()
             raise
+
+    def _restore(self, history: History) -> None:
+        self._halt = history.halted
+        for check in self._pipeline.checks:
+            check.restore(history)
 
     def _release(self) -> None:
         with _live_mutex:
@@ -322,6 +355,7 @@ class Gateway:
         # Before waiting for the lock, so calls ahead of us in the line are refused.
         self._close("the operator closed it")
         with self._lock:
+            self._catch_up()
             self._release()
 
     def __enter__(self) -> Gateway:
@@ -349,6 +383,45 @@ class Gateway:
     def closed_reason(self) -> str | None:
         """Why the gateway refuses all calls, or None while it is working."""
         return self._closed_reason
+
+    @property
+    def session(self) -> str:
+        """Marks this session in the log. Call ids start with it."""
+        return self._session
+
+    # -- for the operator ---------------------------------------------------------
+
+    @property
+    def halted(self) -> str | None:
+        """Why no command may reach the arm until an operator clears it, or None."""
+        return self._halt
+
+    def between_calls(self, action: Callable[[], T]) -> T:
+        """Run an operator's action when no call is running. Later calls wait for it."""
+        if self._running_turn() is not None:
+            raise RuntimeError("a check or robot driver cannot act for the operator")
+        with self._lock:
+            return action()
+
+    def clear_halt(self, note: str) -> bool:
+        """End a halt. For the operator only: no tool leads here. False if there was none.
+
+        `note` says who checked the arm and why it may go on. Raises, and leaves the halt,
+        if that cannot be logged or the gateway is closed.
+        """
+        if not isinstance(note, str) or not note.strip():
+            raise ValueError("say who clears the halt and why")
+        return self.between_calls(lambda: self.clear_halt_between_calls(note))
+
+    def clear_halt_between_calls(self, note: str) -> bool:
+        """`clear_halt` for use inside `between_calls`."""
+        if self._halt is None:
+            return False
+        if self._closed_reason is not None:
+            raise RuntimeError("the gateway is closed: open a new session")
+        record_halt_cleared(self._log, _text(self._halt), _text(note), session=self._session)
+        self._halt = None
+        return True
 
     # -- entry points -------------------------------------------------------------
 
@@ -419,6 +492,7 @@ class Gateway:
             outer.reentered = True
             return self._refuse_nested(outer, tool, arguments, channel_source, claimed_source)
         with self._lock:
+            self._catch_up()
             logged_before = self._log.head.count
             turn: _Turn | None = None
             try:
@@ -526,16 +600,26 @@ class Gateway:
             # The call already has its outcome; a second would contradict it.
             self._note_closed(call_id, error=f"{name} after the outcome was recorded")
         elif turn.robot_used:
-            self._end(call_id, "failed", "interrupted; the action may or may not have happened")
+            self._end(call_id, "failed", INTERRUPTED)
         else:
             reason = "nothing was done: interrupted before the robot was used"
             self._end(call_id, "cancelled", reason)
 
     def _note_closed(self, call_id: str, **details: Any) -> None:
+        note = {"gateway": "closed", "call_id": call_id, **details}
         try:
-            self._log.append("note", {"gateway": "closed", "call_id": call_id, **details})
-        except Exception:
-            pass  # already closed, and the next call reports it
+            self._log.append("note", note)
+        except Exception:  # already closed, and the next call reports it
+            self._unlogged_close = self._unlogged_close or note
+
+    def _catch_up(self) -> None:
+        """Log a closing that could not be logged before, so that the next session knows."""
+        if self._unlogged_close is not None:
+            try:
+                self._log.append("note", {**self._unlogged_close, "logged_late": True})
+            except Exception:
+                return
+            self._unlogged_close = None
 
     @staticmethod
     def _not_logged(call_id: str, exc: Exception) -> ToolResult:
@@ -634,6 +718,10 @@ class Gateway:
             valid=True,
         )
         turn.call = call
+
+        if self._halt is not None and tool not in READS:
+            reason = f"not executed: halted until an operator clears it: {self._halt}"
+            return self._end(call_id, "blocked", reason, source=source.value)
 
         records = self._pipeline.evaluate(call)
         details = {

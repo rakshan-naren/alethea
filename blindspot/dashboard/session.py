@@ -194,7 +194,7 @@ class Console:
         """Send the target by name through Layer 5. The drivers do not check names."""
         with (
             tempfile.TemporaryDirectory(prefix="blindspot-dashboard-") as folder,
-            BlackBoxLog(Path(folder, "gateway.jsonl")) as log,
+            BlackBoxLog(Path(folder, "gateway.jsonl"), anchor=None) as log,
             Gateway(self.robot, self.contract, log) as gateway,
         ):
             return gateway.handle(

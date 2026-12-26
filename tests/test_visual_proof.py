@@ -164,7 +164,7 @@ def test_the_proof_extra_installs_what_the_layer_3_tests_need():
 def test_the_dev_extra_installs_what_all_tests_the_demo_and_the_metrics_need():
     """Tests whose packages are missing skip, so nothing else would notice."""
     project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
-    assert "blindspot[agent,proof,witness]" in project["optional-dependencies"]["dev"]
+    assert "blindspot[agent,llm,proof,witness]" in project["optional-dependencies"]["dev"]
 
 
 def test_a_proof_file_from_someone_else_is_not_deleted(tmp_path):

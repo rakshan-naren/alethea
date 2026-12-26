@@ -1,6 +1,6 @@
 """The delay per command: what counts as a delay, and what the files say about it."""
 
-import time
+from types import SimpleNamespace
 
 import pytest
 
@@ -11,6 +11,7 @@ from blindspot.demo.runs import demo_contract  # noqa: E402
 from blindspot.drivers import SimBackend  # noqa: E402
 from blindspot.firewall import IntentFirewall  # noqa: E402
 from blindspot.log import BlackBoxLog  # noqa: E402
+from blindspot.metrics import timing  # noqa: E402
 from blindspot.metrics.model import MET, MISSED, NO_DATA, Label  # noqa: E402
 from blindspot.metrics.simulation import delay_metric  # noqa: E402
 from blindspot.metrics.timing import (  # noqa: E402
@@ -26,11 +27,20 @@ from blindspot.witness.witness import WitnessCheck  # noqa: E402
 COMMANDS = 3
 
 
-def slow(monkeypatch, owner, name, seconds=0.02):
+@pytest.fixture(autouse=True)
+def clock(monkeypatch):
+    """Time that only passes in `slow` methods, so that a busy computer changes nothing."""
+    clock = SimpleNamespace(now=1000.0)
+    clock.perf_counter = lambda: clock.now
+    monkeypatch.setattr(timing, "time", clock)
+    return clock
+
+
+def slow(monkeypatch, clock, owner, name, seconds=0.02):
     real = getattr(owner, name)
 
     def wait(*args, **kwargs):
-        time.sleep(seconds)
+        clock.now += seconds
         return real(*args, **kwargs)
 
     monkeypatch.setattr(owner, name, wait)
@@ -54,28 +64,29 @@ def test_the_two_longer_delays_are_never_under_1_ms():
     assert [c.shown for c in metric.companions] == ["under 10 ms", "under 10 ms"]
 
 
-def test_the_decision_is_the_time_of_all_three_checks(tmp_path, monkeypatch):
+def test_the_decision_is_the_time_of_all_three_checks(tmp_path, monkeypatch, clock):
     for owner in (IntentFirewall, WitnessCheck, PolicyCheck):
-        slow(monkeypatch, owner, "check")
+        slow(monkeypatch, clock, owner, "check", 0.05)
     delays = timed(tmp_path)
-    assert len(delays.decision) == COMMANDS and min(delays.decision) >= 59
+    assert delays.decision == pytest.approx((150.0,) * COMMANDS)
     assert all(b >= d for b, d in zip(delays.before_the_arm, delays.decision, strict=True))
     metric = delay_metric(delays, 7)
     assert metric.value >= 100 and metric.verdict == MISSED
 
 
-def test_the_log_counts_before_the_arm_moves_but_not_as_decision(tmp_path, monkeypatch):
-    slow(monkeypatch, BlackBoxLog, "append")
+def test_the_log_counts_before_the_arm_moves_but_not_as_decision(tmp_path, monkeypatch, clock):
+    slow(monkeypatch, clock, BlackBoxLog, "append")
     delays = timed(tmp_path)
-    assert min(delays.before_the_arm) >= 19 and min(delays.whole_call) >= 59
-    assert min(delays.decision) < 19
+    assert delays.before_the_arm == pytest.approx((20.0,) * COMMANDS)
+    assert min(delays.whole_call) >= 59
+    assert delays.decision == (0.0,) * COMMANDS
 
 
-def test_the_robot_and_the_picture_are_not_counted(tmp_path, monkeypatch):
-    slow(monkeypatch, SimBackend, "move", 0.3)
-    slow(monkeypatch, SimCamera, "read", 0.1)
+def test_the_robot_and_the_picture_are_not_counted(tmp_path, monkeypatch, clock):
+    slow(monkeypatch, clock, SimBackend, "move", 0.3)
+    slow(monkeypatch, clock, SimCamera, "read", 0.1)
     delays = timed(tmp_path)
-    assert min(delays.whole_call) < 100
+    assert delays.whole_call == pytest.approx((0.0,) * COMMANDS, abs=1e-6)
     assert delays.label is Label.SIMULATION
 
 

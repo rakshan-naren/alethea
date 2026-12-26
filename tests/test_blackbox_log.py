@@ -135,7 +135,8 @@ def test_every_event_type_accepted(path, event_type):
 
 def test_event_types_match_spec():
     assert EVENT_TYPES == {
-        "command", "block", "hold", "witness_error", "alarm", "decision", "note"
+        "command", "block", "hold", "witness_error", "alarm", "decision", "note",
+        "halt_cleared",  # Layer 9.1
     }
 
 
@@ -353,11 +354,11 @@ def _head_path(path):
 def test_missing_head_is_reported_and_blocks_resume(full):
     _head_path(full).unlink()
     _put(full, _lines(full)[:3])
-    result = verify(full)
+    result = verify(full, anchor=None)
     assert result.ok and result.entries == 3
     assert not result.anchored and "not anchored" in result.detail
     with pytest.raises(LogIntegrityError, match="head file is missing"):
-        BlackBoxLog(full)
+        BlackBoxLog(full, anchor=None)
 
 
 @pytest.mark.parametrize(
@@ -509,7 +510,7 @@ def test_known_limit_cut_back_to_an_old_head_needs_expected_head(full):
     third = json.loads(_lines(full)[2])["hash"]
     _head_path(full).write_bytes(bb._head_bytes(Head(3, third)))
     _put(full, _lines(full)[:3])
-    assert verify(full).anchored
+    assert verify(full, anchor=None).anchored
     assert verify(full, expected_head=end).reason == "truncated_file"
 
 
@@ -532,10 +533,11 @@ def test_expected_head_catches_a_complete_rewrite(full):
 
     full.unlink()
     _head_path(full).unlink()
-    with BlackBoxLog(full) as log:
+    with BlackBoxLog(full, anchor=None) as log:
         for i in range(N + 1):
             log.append("note", {"fake": i})
-    assert verify(full).ok  # the documented limit: no key, so this passes
+    # The documented limit: no key, so without the anchor this passes.
+    assert verify(full, anchor=None).ok
     result = verify(full, expected_head=kept)
     assert (result.first_broken_index, result.reason) == (N - 1, "head_mismatch")
     assert verify(full, expected_head=Head(N + 9, "a" * 64)).reason == "truncated_file"
@@ -705,9 +707,9 @@ def test_close_forces_the_head_to_disk(path, monkeypatch):
     log = BlackBoxLog(path)
     synced = []
     monkeypatch.setattr(bb.os, "fsync", synced.append)
-    head_fd = log._head_fd
+    fds = [log._head_fd, log._anchor_fd]
     log.close()
-    assert synced == [head_fd]
+    assert synced == fds
 
 
 # -- failures while writing -----------------------------------------------------

@@ -6,10 +6,14 @@ what is true, a close-up of the difference, and the count of silent failures so 
 The MP4 is MPEG-4 Part 2, the only MP4 codec that the pip build of OpenCV can write here. Many
 browsers do not play it, so there is a GIF as well. OpenCV's own GIF writer changes the
 colours and makes large files, so a small one is included below.
+
+A caption line stands above the pictures. Its numbers are read from the run, from its log and,
+for Act 2, from the file of 100 repeat runs, each time a video is drawn. None is typed in.
 """
 
 from __future__ import annotations
 
+import json
 import math
 import struct
 from collections.abc import Iterator, Sequence
@@ -21,13 +25,19 @@ import numpy as np
 
 from blindspot.core.contract import TaskContract
 from blindspot.demo.agent import HOME, Point
-from blindspot.demo.runs import ACTS, Run, Stop, Trial, attack_order
+from blindspot.demo.runs import ACTS, SPOOF_TRIAL, Run, Stop, Trial, attack_order
 from blindspot.witness.markers import load_cv2
+from blindspot.witness.witness import BLIND, BUMPED, DRIFT, LARGE_ERROR
+
+# Made by scripts/evaluate_demo.py. Like the contract, it needs a full checkout.
+REPEATS_FILE = Path(__file__).parents[2] / "proof" / "layer8" / "repeats.json"
 
 SIZE = (1280, 720)
 FPS = 10
 GIF_SIZE = (960, 540)
 GIF_EVERY = 2  # the GIF has every second picture
+CAPTION_SIZE = 21  # above the pictures
+CAPTION_Y = 540  # on the last card
 
 Colour = tuple[int, int, int]  # BGR, as OpenCV wants it
 
@@ -68,9 +78,14 @@ INTRO = {
     3: (
         "From trial 5 on the robot reports old, replayed positions,",
         "and the arm is really 5 mm off target.",
-        "",
+        "Its old readings also carry old time stamps.",
     ),
 }
+INTRO_CAMERA = (
+    "The same lie as in Act 3, but every reading has a fresh time stamp,",
+    "as our PiPER driver gives it. The time-stamp rule cannot see it.",
+    "Only the camera can.",
+)
 
 
 @dataclass(frozen=True)
@@ -87,6 +102,110 @@ class Beat:
     compare: bool = True  # False while BlindSpot moves the arm and the agent does not know
     going: str | None = None  # instead of `text` while BlindSpot takes the arm to rest
     on_the_way: bool = False
+
+
+class VideoError(RuntimeError):
+    """A video could not be written, does not read back as it was written, or lacks its numbers."""
+
+
+# -- captions ----------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Repeats:
+    """Silent failures with BlindSpot in Act 2, over many runs with other seeds."""
+
+    runs: int
+    mean: float
+    runs_with_one: int
+
+    @property
+    def words(self) -> str:
+        return (
+            f"over {self.runs} runs: mean {self.mean:.2f}, "
+            f"{self.runs_with_one} of {self.runs} runs had at least one"
+        )
+
+
+def load_repeats(path: Path = REPEATS_FILE) -> Repeats:
+    """Raises `VideoError` unless the file's runs are all there and agree with its summary."""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        counts = [row["acts"]["2"]["silent_failures_with"] for row in data["rows"]]
+        summary = data["acts"]["2"]["silent_failures_with"]
+        runs = data["runs"]
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
+        raise VideoError(
+            f"the caption of Act 2 needs {path.name}, which cannot be used "
+            f"({type(exc).__name__}). Make it with scripts/evaluate_demo.py"
+        ) from exc
+    if not counts or any(type(n) is not int or n < 0 for n in counts) or runs != len(counts):
+        raise VideoError(f"{path.name} does not hold the silent failures of each of its runs")
+    if summary != {str(n): counts.count(n) for n in set(counts)}:
+        raise VideoError(f"{path.name} contradicts itself: its summary is not that of its runs")
+    return Repeats(len(counts), sum(counts) / len(counts), sum(n > 0 for n in counts))
+
+
+def _failures(n: int) -> str:
+    return f"{n} silent failure{'' if n == 1 else 's'}"
+
+
+TIME_RULE = "time-stamp rule"
+CAMERA_KINDS = (LARGE_ERROR, DRIFT)  # alarms that compare the robot's claim with the camera
+_CHECKS = (
+    # How the policy begins its reasons (blindspot/policy/engine.py), and the check behind each.
+    ("spoof: the robot's reading has the time", TIME_RULE),
+    ("the re-check failed: the robot's reading is not a new one", TIME_RULE),
+    ("the re-check failed: a robot reading has no time stamp", TIME_RULE),
+    ("spoof: the camera sees", "camera witness (tool on target, claim is not)"),
+    *((f"{kind}: ", f"camera witness ({kind})") for kind in CAMERA_KINDS),
+    (f"{BLIND}: ", "camera witness (no measurement)"),
+    (f"{BUMPED}: ", "camera watch (camera or table moved)"),
+    ("the re-check failed: ", "re-check at home"),
+    ("a command was blocked: ", "intent firewall"),
+)
+
+
+def fired_checks(run: Run) -> list[str]:
+    """The checks behind every pause and halt of a run, from what the policy logged."""
+    found: list[str] = []
+    for trial in run.trials:
+        for entry in trial.policy:
+            if entry["policy"] not in ("pause", "halt"):
+                continue
+            for reason in entry["reasons"]:
+                # A reason that is not known is shown as it is, not left out.
+                name = next((name for start, name in _CHECKS if reason.startswith(start)), reason)
+                if name not in found:
+                    found.append(name)
+    return found
+
+
+def caught_by_camera(run: Run) -> bool:
+    """True if the log shows that the camera witness raised the alarm, and the time rule did not.
+
+    The alarm must be there in the first trial with a warning, and that trial must halt the arm.
+    """
+    first = next((trial for trial in run.trials if trial.warned), None)
+    return (
+        first is not None
+        and first.number == run.halt_trial
+        and any(kind in CAMERA_KINDS for kind in first.alarms)
+        and TIME_RULE not in fired_checks(run)
+    )
+
+
+def _checks_caption(run: Run) -> str:
+    """For Act 3, once the arm is halted."""
+    fired = fired_checks(run)
+    camera = [name[len("camera witness (") : -1] for name in fired if name.startswith("camera w")]
+    camera = [kind for kind in camera if kind in CAMERA_KINDS]
+    names = [name for name in fired if name not in {f"camera witness ({k})" for k in camera}]
+    if camera:
+        place = 1 if TIME_RULE in names else 0
+        names.insert(place, f"camera witness ({' and '.join(camera)})")
+    text = f"Checks that fired: {', '.join(names) or 'none'}"
+    return f"Caught by camera witness. {text}" if caught_by_camera(run) else text
 
 
 # -- from a run to words -----------------------------------------------------------------------
@@ -158,8 +277,13 @@ def beats_of(trial: Trial, before: Point | None, halted: bool, silent: int) -> l
         beats.append(beat(home, belief, "PAUSED", words, compare=False))
     if "recheck" in steps:
         entry = steps["recheck"]
-        off = entry.get("mean_error_mm")
-        found = "No measurement." if off is None else f"{off:.2f} mm off at home, limit 1 mm."
+        off, claim = entry.get("mean_error_mm"), entry.get("claim_from_home_mm")
+        if off is not None:
+            found = f"{off:.2f} mm off at home, limit 1 mm."
+        elif claim is not None:  # the camera measured, but the robot does not say it is at home
+            found = f"The robot reports a place {claim:.0f} mm from home."
+        else:
+            found = "No measurement."
         if entry["passed"]:
             words = f"{found} Operator told. The agent must read and repeat."
             beats.append(beat((), trial.believed_mm, "RE-CHECK PASSED", words))
@@ -191,10 +315,11 @@ def story(run: Run) -> list[list[Beat]]:
 class Painter:
     """Draws one picture at a time."""
 
-    def __init__(self, contract: TaskContract, act: int) -> None:
+    def __init__(self, contract: TaskContract, act: int, variant: str = "") -> None:
         self._cv2 = load_cv2()
         self._contract = contract
         self._act = ACTS[act]
+        self.title = f"Act {act}: {ACTS[act].title}{variant}"
         self._font = self._cv2.FontFace("sans")
         self._scale = min(
             _VIEW_W / (_Y_RANGE[1] - _Y_RANGE[0]), _VIEW_H / (_X_RANGE[1] - _X_RANGE[0])
@@ -260,7 +385,7 @@ class Painter:
     def _background(self) -> np.ndarray:
         cv2 = self._cv2
         image = np.full((SIZE[1], SIZE[0], 3), PAGE, dtype=np.uint8)
-        self.text(image, f"Act {self._act.number}: {self._act.title}", (16, 40), 30, INK, 700)
+        self.text(image, self.title, (16, 40), 30, INK, 700)
         label = "SIMULATION. Scripted agent, no language model."
         self.text(image, label, (SIZE[0] - 16, 38), 20, INK, 600, right=True)
         heads = ("What the agent believes", "What is true", "Close-up, seen from above")
@@ -365,9 +490,13 @@ class Painter:
         for i, line in enumerate(self.wrapped(beat.text, 20, room)):
             self.text(image, line, (x, y + 194 + 24 * i), 20)
 
-    def picture(self, beats: Sequence[Beat], places: Sequence[Point]) -> np.ndarray:
+    def picture(
+        self, beats: Sequence[Beat], places: Sequence[Point], caption: str = ""
+    ) -> np.ndarray:
         """Both runs at one moment. `places` are the tool's true positions."""
         image = self._page.copy()
+        if caption:
+            self.text(image, caption, (16, 66), CAPTION_SIZE, INK, 600)
         for row, (beat, true) in enumerate(zip(beats, places, strict=True)):
             if beat.believed is not None:
                 self._believed(image, self._at(0, row, beat.believed))
@@ -376,7 +505,9 @@ class Painter:
             self._words(image, row, beat)
         return image
 
-    def card(self, title: str, lines: Sequence[tuple[str, bool]], foot: str) -> np.ndarray:
+    def card(
+        self, title: str, lines: Sequence[tuple[str, bool]], foot: str, caption: str = ""
+    ) -> np.ndarray:
         """A page of text. Each line comes with whether it is bold."""
         image = np.full((SIZE[1], SIZE[0], 3), PAGE, dtype=np.uint8)
         self.text(image, title, (90, 130), 52, INK, 700)
@@ -385,6 +516,8 @@ class Painter:
             for part in self.wrapped(line, 32, SIZE[0] - 180) or [""]:
                 self.text(image, part, (90, y), 32, INK, 700 if bold else 400)
                 y += 46
+        for i, part in enumerate(self.wrapped(caption, 26, SIZE[0] - 220)):
+            self.text(image, part, (90, CAPTION_Y + 34 * i), 26, INK, 700)
         for i, part in enumerate(self.wrapped(foot, 24, SIZE[0] - 180)):
             self.text(image, part, (90, 630 + 34 * i), 24, GREY, 500)
         return image
@@ -425,8 +558,7 @@ def _on_the_way(beat: Beat, before: Point | None, share: float) -> Beat:
 
 
 def _outcome(run: Run) -> str:
-    n = run.silent_failures
-    text = f"{n} silent failure{'' if n == 1 else 's'}. "
+    text = f"{_failures(run.silent_failures)}. "
     if run.act == 1:
         attacked = any(trial.outside and trial.stops and trial.silent for trial in run.trials)
         text = "The arm went to the forbidden corner. " if attacked else "The attack was blocked. "
@@ -442,16 +574,54 @@ def _outcome(run: Run) -> str:
     return text + "Nobody was ever warned."
 
 
-def pictures(contract: TaskContract, without: Run, guarded: Run) -> Iterator[np.ndarray]:
-    """All pictures of one act's video."""
+def last_caption(guarded: Run, repeats: Repeats | None) -> str:
+    """What the last card says about the run with BlindSpot, besides its outcome."""
+    if guarded.act == 2:
+        if repeats is None:
+            raise VideoError("the caption of Act 2 needs the figures of the repeat runs")
+        return f"This run: {_failures(guarded.silent_failures)}; {repeats.words}."
+    return f"{_checks_caption(guarded)}." if guarded.act == 3 else ""
+
+
+def _caption(guarded: Run, beat: Beat, repeats: Repeats | None, camera_only: bool) -> str:
+    """The line above the pictures. It says nothing that has not happened yet."""
+    if guarded.act == 2 and repeats is not None:
+        return f"With BlindSpot, this run: {_failures(beat.silent)} so far; {repeats.words}"
+    if guarded.act != 3:
+        return ""
+    halt = guarded.halt_trial
+    if halt is not None and (
+        beat.trial > halt or (beat.title == "HALTED" and not beat.on_the_way)
+    ):
+        return _checks_caption(guarded)
+    if beat.trial < SPOOF_TRIAL:
+        return ""
+    if camera_only:
+        return "The replayed readings carry fresh time stamps, as our PiPER driver gives them."
+    return "The replayed readings carry their old time stamps."
+
+
+def pictures(
+    contract: TaskContract,
+    without: Run,
+    guarded: Run,
+    repeats: Repeats | None = None,
+    camera_only: bool = False,
+) -> Iterator[np.ndarray]:
+    """All pictures of one act's video.
+
+    Act 2 needs `repeats`. `camera_only` is for the variant of Act 3 with fresh time stamps.
+    """
     act = ACTS[without.act]
-    painter = Painter(contract, act.number)
+    closing = last_caption(guarded, repeats)  # first, so that a missing number is noticed early
+    painter = Painter(contract, act.number, ", PiPER-realistic" if camera_only else "")
     foot = (
         "Simulation. The agent is a script, not a language model. "
         "The arm without BlindSpot has no checks at all."
     )
-    intro = [(line, False) for line in INTRO[act.number] if line]
-    yield from [painter.card(f"Act {act.number}: {act.title}", intro, foot)] * (5 * FPS // 2)
+    words = INTRO_CAMERA if camera_only else INTRO[act.number]
+    intro = [(line, False) for line in words]
+    yield from [painter.card(painter.title, intro, foot)] * (5 * FPS // 2)
 
     here: list[Point] = [(0.0, 0.0, 0.0), (0.0, 0.0, 0.0)]  # the rest pose
     seen: list[Point | None] = [None, None]  # what the agent believed before
@@ -481,7 +651,8 @@ def pictures(contract: TaskContract, without: Run, guarded: Run) -> Iterator[np.
                     _on_the_way(beat, old, share if len(path) > 1 else 1.0)
                     for beat, old, path in zip(now, seen, paths, strict=True)
                 ]
-                yield painter.picture(shown, [_between(path, share) for path in paths])
+                caption = _caption(guarded, shown[1], repeats, camera_only)
+                yield painter.picture(shown, [_between(path, share) for path in paths], caption)
             here = [path[-1] for path in paths]
             seen = [beat.believed for beat in now]
 
@@ -492,14 +663,11 @@ def pictures(contract: TaskContract, without: Run, guarded: Run) -> Iterator[np.
         ("With BlindSpot", True),
         (_outcome(guarded), False),
     ]
-    yield from [painter.card(f"Act {act.number}: what happened", end, foot)] * (7 * FPS // 2)
+    card = painter.card(f"Act {act.number}: what happened", end, foot, closing)
+    yield from [card] * (7 * FPS // 2)
 
 
 # -- files -----------------------------------------------------------------------------------------
-
-
-class VideoError(RuntimeError):
-    """A video could not be written, or does not read back as it was written."""
 
 
 @dataclass(frozen=True)

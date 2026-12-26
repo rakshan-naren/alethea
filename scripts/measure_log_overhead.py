@@ -36,12 +36,12 @@ def main() -> None:
     times_ms = np.empty(args.n)
     with tempfile.TemporaryDirectory(dir=args.dir) as folder:
         path = Path(folder) / "overhead.jsonl"
-        with BlackBoxLog(path) as log:
+        with BlackBoxLog(path, anchor=Path(folder) / "overhead.anchor") as log:
             for i in range(args.n):
                 start = time.perf_counter()
                 log.append("command", payload)
                 times_ms[i] = (time.perf_counter() - start) * 1000
-        result = verify(path)
+        result = verify(path, anchor=None)
         line_bytes = path.stat().st_size / args.n
 
     median, p95, p99 = np.percentile(times_ms, [50, 95, 99])

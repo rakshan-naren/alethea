@@ -171,7 +171,7 @@ def measure_delays(
     tracker = MarkerTracker(SIM_LENS, SIM_LAYOUT)
     witness = RealityWitness(arm, camera, tracker, endless, AT_ONCE)
     decision, before, whole = [], [], []
-    with BlackBoxLog(folder / "timing.jsonl", clock) as log:
+    with BlackBoxLog(folder / "timing.jsonl", clock, folder / "timing.anchor") as log:
         session = open_supervised_gateway(
             arm,
             endless,

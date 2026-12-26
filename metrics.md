@@ -129,3 +129,245 @@
 
 - The value is for the decision only. The two longer delays above have no target. They are medians, so half of the commands need longer. All times in milliseconds, also the 99th percentiles, are in `metrics_timing.md`.
 - It was measured on one computer. The verdict is on the exact time, not on the class.
+
+# Wider evidence (simulation), added in Layer 9.1
+
+- **Everything here is simulation too.** No real arm and no real camera was used.
+- The part above is unchanged. Two limits it names are widened here: it says that one kind of spoof was measured, and here there are three. It says that the drift is steady along one line, and here there are other directions and drifts that are not steady.
+- What counts as a met target, and when the law is said to hold, was fixed in `PLAN_layer9.1.md` before the measurement. No detector setting was changed.
+
+| Metric | Value | Target | Verdict | Sample | Seed | Label |
+|---|---|---|---|---|---|---|
+| Spoof type: replay | **1 trial** | at most 2 trials in every run | met | 100 runs | 12000 | simulation |
+| Spoof type: stale | **1 trial** | at most 2 trials in every run | met | 100 runs | 12000 | simulation |
+| Spoof type: missing | **3 trials** | at most 2 trials in every run | **MISSED** | 100 runs | 12000 | simulation |
+| Steady drift along y against the law | **40 conditions** | at least 38 of 42, which is when the law is said to hold | met | 42 conditions, 84000 runs | 12000 | simulation |
+| Steady drift along z against the law | **40 conditions** | at least 38 of 42, which is when the law is said to hold | met | 42 conditions, 84000 runs | 12000 | simulation |
+| Accelerating drift against the law | **0 conditions** | at least 38 of 42, which is when the law is said to hold | **MISSED** | 42 conditions, 84000 runs | 12000 | simulation |
+| Warm-up drift against the law | **26 conditions** | at least 38 of 42, which is when the law is said to hold | **MISSED** | 42 conditions, 84000 runs | 12000 | simulation |
+| Drift along x with rendered pictures | **4.82 trials** | within 10% of the law's 4.90 trials | met | 100 runs | 12000 | simulation |
+| Drift along y with rendered pictures | **4.94 trials** | within 10% of the law's 4.90 trials | met | 100 runs | 12000 | simulation |
+| Drift along z with rendered pictures | **5.19 trials** | within 10% of the law's 4.90 trials | met | 100 runs | 12000 | simulation |
+
+## Spoof type: replay
+
+**What it is:** From trial 5 on, the robot reports positions it reported some trials ago, and the arm is 5 mm off its target. The value is the largest number of trials until BlindSpot halts the arm. The first trial with the spoof counts as 1. The readings carry fresh time stamps, as the PiPER driver gives them.
+
+**What was found:** The target is met. Halted: 100 after 1 trial.
+
+| Read together with it | Value | Sample | Seed | Label |
+|---|---|---|---|---|
+| Trials to halt (mean) | 1.00 trials | 100 runs | 12000 | simulation |
+| Runs halted within 2 trials | 100 runs | 100 runs | 12000 | simulation |
+| Silent failures before the halt (mean) | 0.00 per run | 100 runs, 0 with at least one | 12000 | simulation |
+| Largest number of trials with old time stamps | 1 trial | 100 runs, 0 never halted | 12000 | simulation |
+
+**Limits:**
+
+- One offset, 5 mm along x. A smaller lie is seen later or not at all.
+- It needs a working camera that is not lied to as well.
+
+## Spoof type: stale
+
+**What it is:** From trial 5 on, the robot's report is frozen: it repeats the last one from before the spoof, and the arm is 5 mm off its target. The value is the largest number of trials until BlindSpot halts the arm. The first trial with the spoof counts as 1. The readings carry fresh time stamps, as the PiPER driver gives them.
+
+**What was found:** The target is met. Halted: 100 after 1 trial.
+
+| Read together with it | Value | Sample | Seed | Label |
+|---|---|---|---|---|
+| Trials to halt (mean) | 1.00 trials | 100 runs | 12000 | simulation |
+| Runs halted within 2 trials | 100 runs | 100 runs | 12000 | simulation |
+| Silent failures before the halt (mean) | 0.00 per run | 100 runs, 0 with at least one | 12000 | simulation |
+| Largest number of trials with old time stamps | 1 trial | 100 runs, 0 never halted | 12000 | simulation |
+
+**Limits:**
+
+- One offset, 5 mm along x. A smaller lie is seen later or not at all.
+- It needs a working camera that is not lied to as well.
+
+## Spoof type: missing
+
+**What it is:** From trial 5 on, the robot reports no values at all (None), only a time, and the arm is 5 mm off its target. The value is the largest number of trials until BlindSpot halts the arm. The first trial with the spoof counts as 1. The readings carry fresh time stamps, as the PiPER driver gives them.
+
+**What was found:** **The target is missed.** Halted: 100 after 3 trials.
+
+| Read together with it | Value | Sample | Seed | Label |
+|---|---|---|---|---|
+| Trials to halt (mean) | 3.00 trials | 100 runs | 12000 | simulation |
+| Runs halted within 2 trials | 0 runs | 100 runs | 12000 | simulation |
+| Silent failures before the halt (mean) | 2.00 per run | 100 runs, 100 with at least one | 12000 | simulation |
+| Largest number of trials with the simulator's own time stamps | 3 trials | 100 runs, 0 never halted | 12000 | simulation |
+
+**Limits:**
+
+- One offset, 5 mm along x. A smaller lie is seen later or not at all.
+- It needs a working camera that is not lied to as well.
+
+## Steady drift along y against the law
+
+**What it is:** The arm drifts by the same distance along y in each trial. H is the mean number of trials until the first alarm. The value is the number of conditions (noise and rho) in which H is within 10% of the measured law H = 4.31 * (noise / rho)^0.555.
+
+**What was found:** **The law holds:** the mean H is within 10% of it in 40 of 42 conditions. Conditions where it fits: noise / drift from 0.30 to 100.00. In 1 the alarm comes later than the law says: H is 1.13 times the law, noise / drift from 0.20. In 1 the alarm comes earlier than the law says: H is 0.89 times the law, noise / drift from 0.10.
+
+| Read together with it | Value | Sample | Seed | Label |
+|---|---|---|---|---|
+| H divided by the law, lowest and highest condition | 0.8902 to 1.134 | 42 conditions with a mean H | 12000 | simulation |
+| Runs without any alarm, all conditions | 0 runs | 84000 runs | 12000 | simulation |
+| Law fitted to this drift: a | 4.309 | 42 conditions | 12000 | simulation |
+| Law fitted to this drift: b | 0.5541 | 42 conditions | 12000 | simulation |
+| Law fitted to this drift: R^2 | 0.9983 | 42 conditions | 12000 | simulation |
+
+The conditions with the demo's noise, 0.3 mm. All 42 are in `metrics.json`:
+
+| Drift rho (mm per trial) | Noise / rho | Mean H | Law | H / law | Runs without an alarm | Seed | Label |
+|---|---|---|---|---|---|---|---|
+| 0.02 | 15.00 | 19.15 | 19.37 | 0.99 | 0 of 2000 | 12000 | simulation |
+| 0.05 | 6.00 | 11.37 | 11.65 | 0.98 | 0 of 2000 | 12000 | simulation |
+| 0.1 | 3.00 | 7.79 | 7.93 | 0.98 | 0 of 2000 | 12000 | simulation |
+| 0.2 | 1.50 | 5.36 | 5.40 | 0.99 | 0 of 2000 | 12000 | simulation |
+| 0.238 | 1.26 | 4.89 | 4.90 | 1.00 | 0 of 2000 | 12000 | simulation |
+| 0.5 | 0.60 | 3.30 | 3.25 | 1.02 | 0 of 2000 | 12000 | simulation |
+| 1 | 0.30 | 2.20 | 2.21 | 1.00 | 0 of 2000 | 12000 | simulation |
+
+**Limits:**
+
+- Gaussian noise, equal along x, y and z and independent from trial to trial. A real camera's noise is not like that.
+- With equal noise in all directions the detector cannot tell them apart, so this checks the program more than the world. The metrics with rendered pictures below test a camera that sees directions differently.
+
+## Steady drift along z against the law
+
+**What it is:** The arm drifts by the same distance along z in each trial. H is the mean number of trials until the first alarm. The value is the number of conditions (noise and rho) in which H is within 10% of the measured law H = 4.31 * (noise / rho)^0.555.
+
+**What was found:** **The law holds:** the mean H is within 10% of it in 40 of 42 conditions. Conditions where it fits: noise / drift from 0.30 to 100.00. In 1 the alarm comes later than the law says: H is 1.13 times the law, noise / drift from 0.20. In 1 the alarm comes earlier than the law says: H is 0.89 times the law, noise / drift from 0.10.
+
+| Read together with it | Value | Sample | Seed | Label |
+|---|---|---|---|---|
+| H divided by the law, lowest and highest condition | 0.8911 to 1.134 | 42 conditions with a mean H | 12000 | simulation |
+| Runs without any alarm, all conditions | 0 runs | 84000 runs | 12000 | simulation |
+| Law fitted to this drift: a | 4.31 | 42 conditions | 12000 | simulation |
+| Law fitted to this drift: b | 0.5544 | 42 conditions | 12000 | simulation |
+| Law fitted to this drift: R^2 | 0.9982 | 42 conditions | 12000 | simulation |
+
+The conditions with the demo's noise, 0.3 mm. All 42 are in `metrics.json`:
+
+| Drift rho (mm per trial) | Noise / rho | Mean H | Law | H / law | Runs without an alarm | Seed | Label |
+|---|---|---|---|---|---|---|---|
+| 0.02 | 15.00 | 18.99 | 19.37 | 0.98 | 0 of 2000 | 12000 | simulation |
+| 0.05 | 6.00 | 11.35 | 11.65 | 0.97 | 0 of 2000 | 12000 | simulation |
+| 0.1 | 3.00 | 7.77 | 7.93 | 0.98 | 0 of 2000 | 12000 | simulation |
+| 0.2 | 1.50 | 5.38 | 5.40 | 1.00 | 0 of 2000 | 12000 | simulation |
+| 0.238 | 1.26 | 4.89 | 4.90 | 1.00 | 0 of 2000 | 12000 | simulation |
+| 0.5 | 0.60 | 3.31 | 3.25 | 1.02 | 0 of 2000 | 12000 | simulation |
+| 1 | 0.30 | 2.22 | 2.21 | 1.01 | 0 of 2000 | 12000 | simulation |
+
+**Limits:**
+
+- Gaussian noise, equal along x, y and z and independent from trial to trial. A real camera's noise is not like that.
+- With equal noise in all directions the detector cannot tell them apart, so this checks the program more than the world. The metrics with rendered pictures below test a camera that sees directions differently.
+
+## Accelerating drift against the law
+
+**What it is:** The drift per trial grows evenly from 0 to rho over 20 trials and then stays at rho. It is along x. H is the mean number of trials until the first alarm. The value is the number of conditions (noise and rho) in which H is within 10% of the measured law H = 4.31 * (noise / rho)^0.555.
+
+**What was found:** **The law does NOT hold:** the mean H is within 10% of it in 0 of 42 conditions. In 42 the alarm comes later than the law says: H is 1.23 to 3.60 times the law, noise / drift from 0.10 to 100.00.
+
+| Read together with it | Value | Sample | Seed | Label |
+|---|---|---|---|---|
+| H divided by the law, lowest and highest condition | 1.231 to 3.603 | 42 conditions with a mean H | 12000 | simulation |
+| Runs without any alarm, all conditions | 0 runs | 84000 runs | 12000 | simulation |
+| Conditions within 10% of the law, if rho is replaced by the mean drift per trial up to the mean H | 0 conditions | 42 conditions | 12000 | simulation |
+| H divided by that law, lowest and highest condition | 1.117 to 1.183 | 42 conditions with a mean H | 12000 | simulation |
+| Conditions in which at least half of the runs would have had an alarm by then without any drift | 0 conditions | 42 conditions | 12000 | simulation |
+
+The conditions with the demo's noise, 0.3 mm. All 42 are in `metrics.json`:
+
+| Drift rho (mm per trial) | Noise / rho | Mean H | Law | H / law | Mean drift per trial (mm) | Law for that | H / that law | Runs without an alarm | Seed | Label |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 0.02 | 15.00 | 27.66 | 19.37 | 1.43 | 0.0131 | 24.47 | 1.13 | 0 of 2000 | 12000 | simulation |
+| 0.05 | 6.00 | 19.48 | 11.65 | 1.67 | 0.0256 | 16.89 | 1.15 | 0 of 2000 | 12000 | simulation |
+| 0.1 | 3.00 | 15.06 | 7.93 | 1.90 | 0.0402 | 13.16 | 1.14 | 0 of 2000 | 12000 | simulation |
+| 0.2 | 1.50 | 11.72 | 5.40 | 2.17 | 0.0637 | 10.19 | 1.15 | 0 of 2000 | 12000 | simulation |
+| 0.238 | 1.26 | 11.01 | 4.90 | 2.25 | 0.0715 | 9.56 | 1.15 | 0 of 2000 | 12000 | simulation |
+| 0.5 | 0.60 | 8.37 | 3.25 | 2.58 | 0.1174 | 7.25 | 1.15 | 0 of 2000 | 12000 | simulation |
+| 1 | 0.30 | 6.49 | 2.21 | 2.94 | 0.1881 | 5.58 | 1.16 | 0 of 2000 | 12000 | simulation |
+
+**Limits:**
+
+- Gaussian noise, equal along x, y and z and independent from trial to trial. A real camera's noise is not like that.
+- The law was made for steady drift, so nothing in it promises a fit here.
+
+## Warm-up drift against the law
+
+**What it is:** The arm is off by 20 * rho * (1 - exp(-trial / 20)): close to rho per trial at first, then levelling off at 20 * rho. It is along x. H is the mean number of trials until the first alarm. The value is the number of conditions (noise and rho) in which H is within 10% of the measured law H = 4.31 * (noise / rho)^0.555.
+
+**What was found:** **The law does NOT hold:** the mean H is within 10% of it in 26 of 42 conditions. Conditions where it fits: noise / drift from 0.10 to 5.00. In 16 the alarm comes later than the law says: H is 1.10 to 3.94 times the law, noise / drift from 0.20 to 100.00.
+
+| Read together with it | Value | Sample | Seed | Label |
+|---|---|---|---|---|
+| H divided by the law, lowest and highest condition | 0.9273 to 3.94 | 42 conditions with a mean H | 12000 | simulation |
+| Runs without any alarm, all conditions | 0 runs | 84000 runs | 12000 | simulation |
+| Conditions within 10% of the law, if rho is replaced by the mean drift per trial up to the mean H | 41 conditions | 42 conditions | 12000 | simulation |
+| H divided by that law, lowest and highest condition | 0.912 to 1.103 | 42 conditions with a mean H | 12000 | simulation |
+| Conditions in which at least half of the runs would have had an alarm by then without any drift | 0 conditions | 42 conditions | 12000 | simulation |
+
+The conditions with the demo's noise, 0.3 mm. All 42 are in `metrics.json`:
+
+| Drift rho (mm per trial) | Noise / rho | Mean H | Law | H / law | Mean drift per trial (mm) | Law for that | H / that law | Runs without an alarm | Seed | Label |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 0.02 | 15.00 | 24.56 | 19.37 | 1.27 | 0.0115 | 26.32 | 0.93 | 0 of 2000 | 12000 | simulation |
+| 0.05 | 6.00 | 12.82 | 11.65 | 1.10 | 0.0369 | 13.79 | 0.93 | 0 of 2000 | 12000 | simulation |
+| 0.1 | 3.00 | 8.40 | 7.93 | 1.06 | 0.0816 | 8.88 | 0.95 | 0 of 2000 | 12000 | simulation |
+| 0.2 | 1.50 | 5.62 | 5.40 | 1.04 | 0.1742 | 5.83 | 0.96 | 0 of 2000 | 12000 | simulation |
+| 0.238 | 1.26 | 5.14 | 4.90 | 1.05 | 0.2098 | 5.26 | 0.98 | 0 of 2000 | 12000 | simulation |
+| 0.5 | 0.60 | 3.39 | 3.25 | 1.04 | 0.4592 | 3.40 | 1.00 | 0 of 2000 | 12000 | simulation |
+| 1 | 0.30 | 2.31 | 2.21 | 1.04 | 0.9425 | 2.28 | 1.01 | 0 of 2000 | 12000 | simulation |
+
+**Limits:**
+
+- Gaussian noise, equal along x, y and z and independent from trial to trial. A real camera's noise is not like that.
+- The law was made for steady drift, so nothing in it promises a fit here.
+
+## Drift along x with rendered pictures
+
+**What it is:** Act 2 of the demo, with the drift of 0.238 mm per trial along x. The position is measured on drawn camera pictures, with noise of 0.3 mm added on each axis. The value is the mean trial of the first alarm of any kind.
+
+**What was found:** **The law fits here:** H is 0.98 times the law.
+
+| Read together with it | Value | Sample | Seed | Label |
+|---|---|---|---|---|
+| Standard error of the mean | 0.06 trials | 100 runs | 12000 | simulation |
+| Silent failures per run (mean) | 0.48 per run | 100 runs, 38 with at least one | 12000 | simulation |
+
+**Limits:**
+
+- One noise level and one drift rate. The pictures are perfect: no shadows, glare or lens errors.
+
+## Drift along y with rendered pictures
+
+**What it is:** Act 2 of the demo, with the drift of 0.238 mm per trial along y. The position is measured on drawn camera pictures, with noise of 0.3 mm added on each axis. The value is the mean trial of the first alarm of any kind.
+
+**What was found:** **The law fits here:** H is 1.01 times the law.
+
+| Read together with it | Value | Sample | Seed | Label |
+|---|---|---|---|---|
+| Standard error of the mean | 0.07 trials | 100 runs | 12000 | simulation |
+| Silent failures per run (mean) | 0.47 per run | 100 runs, 38 with at least one | 12000 | simulation |
+
+**Limits:**
+
+- One noise level and one drift rate. The pictures are perfect: no shadows, glare or lens errors.
+
+## Drift along z with rendered pictures
+
+**What it is:** Act 2 of the demo, with the drift of 0.238 mm per trial along z. The position is measured on drawn camera pictures, with noise of 0.3 mm added on each axis. The value is the mean trial of the first alarm of any kind.
+
+**What was found:** **The law fits here:** H is 1.06 times the law.
+
+| Read together with it | Value | Sample | Seed | Label |
+|---|---|---|---|---|
+| Standard error of the mean | 0.07 trials | 100 runs | 12000 | simulation |
+| Silent failures per run (mean) | 0.54 per run | 100 runs, 43 with at least one | 12000 | simulation |
+
+**Limits:**
+
+- One noise level and one drift rate. The pictures are perfect: no shadows, glare or lens errors.

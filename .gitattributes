@@ -1,6 +1,7 @@
 # The logs are checked by hash and size, so git must not change their line ends.
 *.jsonl.head -text
 proof/layer8/*.jsonl -text
+proof/layer9.1/*.jsonl -text
 # The metrics are compared byte for byte.
 /metrics*.md text eol=lf
 /metrics*.json text eol=lf

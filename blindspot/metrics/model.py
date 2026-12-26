@@ -144,6 +144,32 @@ class Companion:
 
 
 @dataclass(frozen=True)
+class Table:
+    """Several values per row, for one metric. Every row is shown with the seed and the label."""
+
+    caption: str
+    columns: tuple[str, ...]
+    rows: tuple[tuple[str, ...], ...]
+    seed: int
+    label: Label
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.label, Label):
+            raise ValueError(f"{self.caption}: {self.label!r} is not a label")
+        if not self.rows or any(len(row) != len(self.columns) for row in self.rows):
+            raise ValueError(f"{self.caption}: every row needs one cell per column")
+
+    def lines(self) -> list[str]:
+        return [
+            f"{self.caption}:",
+            "",
+            _row(*self.columns, "Seed", "Label"),
+            "|" + "---|" * (len(self.columns) + 2),
+            *(_row(*row, self.seed, self.label.value) for row in self.rows),
+        ]
+
+
+@dataclass(frozen=True)
 class Metric:
     """One key metric. `undetected` counts the runs in which nothing was ever noticed.
 
@@ -165,6 +191,9 @@ class Metric:
     limits: tuple[str, ...] = ()
     undetected: int = 0
     missing: str = NO_DATA
+    finding: str = ""  # what the values say, in words made from them
+    tables: tuple[Table, ...] = ()
+    details: tuple[Mapping[str, Any], ...] = ()  # every row of the data, for the JSON file only
 
     def __post_init__(self) -> None:
         _check_common(self)
@@ -216,6 +245,11 @@ def _plain(item: Metric | Companion) -> dict[str, Any]:
     }
     if isinstance(item, Companion):
         return common
+    more: dict[str, Any] = {}
+    if item.finding:
+        more["finding"] = item.finding
+    if item.details:
+        more["details"] = [dict(row) for row in item.details]
     return {
         "key": item.key,
         **common,
@@ -225,6 +259,7 @@ def _plain(item: Metric | Companion) -> dict[str, Any]:
         "runs_never_noticed": item.undetected,
         "companions": [_plain(companion) for companion in item.companions],
         "limits": list(item.limits),
+        **more,
     }
 
 
@@ -237,6 +272,7 @@ class Report:
     metrics: tuple[Metric, ...]
     setup: Mapping[str, Any]
     differs_between_runs: Mapping[str, Any] = field(default_factory=dict)
+    wider: Report | None = None  # later measurements; they come after everything else
 
     def __post_init__(self) -> None:
         keys = [metric.key for metric in self.metrics]
@@ -246,9 +282,11 @@ class Report:
     @property
     def labels(self) -> set[Label]:
         values = [*self.metrics, *(c for metric in self.metrics for c in metric.companions)]
-        return {value.label for value in values}
+        labels = {value.label for value in values}
+        labels |= {table.label for metric in self.metrics for table in metric.tables}
+        return labels | (self.wider.labels if self.wider is not None else set())
 
-    def to_json(self) -> str:
+    def _data(self) -> dict[str, Any]:
         data: dict[str, Any] = {
             "title": self.title,
             "notes": list(self.notes),
@@ -257,7 +295,12 @@ class Report:
         }
         if self.differs_between_runs:
             data["differs_between_runs"] = dict(self.differs_between_runs)
-        return json.dumps(data, indent=2, ensure_ascii=False, allow_nan=False) + "\n"
+        if self.wider is not None:
+            data["wider_evidence"] = self.wider._data()
+        return data
+
+    def to_json(self) -> str:
+        return json.dumps(self._data(), indent=2, ensure_ascii=False, allow_nan=False) + "\n"
 
     def to_markdown(self) -> str:
         lines = [f"# {self.title}", ""]
@@ -274,6 +317,8 @@ class Report:
             )
         for m in self.metrics:
             lines += ["", f"## {m.name}", "", f"**What it is:** {m.definition}", ""]
+            if m.finding:
+                lines += [f"**What was found:** {m.finding}", ""]
             if m.companions:
                 lines += [
                     "| Read together with it | Value | Sample | Seed | Label |",
@@ -284,12 +329,15 @@ class Report:
                     for c in m.companions
                 ]
                 lines.append("")
+            for table in m.tables:
+                lines += [*table.lines(), ""]
             if m.limits:
                 lines += ["**Limits:**", ""]
                 lines += [f"- {limit}" for limit in m.limits]
             while not lines[-1]:
                 lines.pop()
-        return "\n".join(lines) + "\n"
+        text = "\n".join(lines) + "\n"
+        return text if self.wider is None else f"{text}\n{self.wider.to_markdown()}"
 
 
 def _seed(seed: int | None) -> str:

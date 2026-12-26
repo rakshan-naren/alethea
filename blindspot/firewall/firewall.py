@@ -22,6 +22,7 @@ from itertools import product
 from typing import Any
 
 from blindspot.agent.gateway import XYZ_TARGET, Gateway, Source, ToolResult, _show
+from blindspot.agent.history import History
 from blindspot.agent.pipeline import Check, Pipeline, ToolCall, Verdict
 from blindspot.core.contract import TaskContract
 from blindspot.core.robot import Robot
@@ -93,13 +94,27 @@ class _Held:
     call_id: str
     key: tuple[Any, ...]  # what an identical resend must match
     rules: frozenset[str]  # the hold rules the operator is told about
+    call: ToolCall
+    why: str
+
+
+@dataclass(frozen=True)
+class HeldCall:
+    """A held call, as shown to the operator."""
+
+    call_id: str
+    tool: str
+    source: str | None
+    arguments: dict[str, Any]
+    xyz_mm: tuple[float, ...] | None  # where a move would go
+    reason: str
 
 
 class IntentFirewall(Check):
     """Use one instance per session, as the first check. Thread-safe.
 
-    `note_untrusted_content` and `confirm` are for the host program and the operator.
-    The agent cannot reach them through the gateway.
+    `note_untrusted_content`, `held`, `confirm` and `deny` are for the host program and
+    the operator. The agent cannot reach them through the gateway.
     """
 
     name = "intent_firewall"
@@ -158,6 +173,34 @@ class IntentFirewall(Check):
             self._confirmed.append((held, now))
             return True
 
+    def held(self) -> tuple[HeldCall, ...]:
+        """The calls that can be confirmed or denied, oldest first."""
+        with self._lock:
+            return tuple(
+                HeldCall(
+                    call_id=item.call_id,
+                    tool=item.call.tool,
+                    source=item.call.source,
+                    arguments=to_payload(item.call.arguments),
+                    xyz_mm=None if item.call.command is None else tuple(item.call.command.xyz_mm),
+                    reason=item.why,
+                )
+                for item in self._held.values()
+            )
+
+    def deny(self, call_id: str) -> bool:
+        """Drop a held call, so that it can no longer be confirmed. False if there is none.
+
+        It was not carried out in any case. If the agent sends it again, it is judged anew.
+        """
+        with self._lock:
+            return self._held.pop(call_id, None) is not None
+
+    def restore(self, history: History) -> None:
+        """Go on counting the trials of earlier sessions with the same contract."""
+        with self._lock:
+            self._trials = history.trials
+
     # -- the check ----------------------------------------------------------------------
 
     def check(self, call: ToolCall) -> Verdict:
@@ -192,7 +235,9 @@ class IntentFirewall(Check):
                     return Verdict.allow(
                         f"operator confirmed held call {confirmed.call_id}, despite: {why}"
                     )
-            self._held[call.call_id] = _Held(call.call_id, _key(call), frozenset(reasons))
+            self._held[call.call_id] = _Held(
+                call.call_id, _key(call), frozenset(reasons), call, why
+            )
             while len(self._held) > self._config.max_held:
                 self._held.popitem(last=False)
             return Verdict.hold(why)

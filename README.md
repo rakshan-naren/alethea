@@ -6,9 +6,9 @@ what an agent *claims* it did and what actually happened in the physical world, 
 an intent firewall, a reality witness (camera vs. claimed state), a drift sentinel,
 and a hash-chained audit log.
 
-## Current scope: Layers 1-9 (Foundations, Simulation, Robot drivers, Black-box log, Agent interface, Intent firewall, Reality witness and drift sentinel, Policy engine and demo, Metrics)
+## Current scope: Layers 1-9.1 (Foundations, Simulation, Robot drivers, Black-box log, Agent interface, Intent firewall, Reality witness and drift sentinel, Policy engine and demo, Metrics, Hardening)
 
-This repository currently implements **Layers 1 to 9**. An agent's commands are logged and held to the
+This repository currently implements **Layers 1 to 9.1**. An agent's commands are logged and held to the
 task contract, and a camera checks whether the arm is where it says it is. A policy
 decides what happens after a block or an alarm. All of that has only been tested in simulation.
 
@@ -116,7 +116,7 @@ result = verify("run.jsonl")  # .ok, .first_broken_index, .reason, .anchored
 ```
 
 ```sh
-python -m blindspot.log verify run.jsonl   # exit code 0 ok, 1 broken, 2 usage or file error
+python -m blindspot.log verify run.jsonl   # exit code 0 ok, 1 broken, 2 usage or file error, 3 see Layer 9.1
 python -m blindspot.log head run.jsonl     # prints COUNT:HASH; keep a copy elsewhere
 python -m blindspot.log verify run.jsonl --expected-head COUNT:HASH
 ```
@@ -124,7 +124,7 @@ python -m blindspot.log verify run.jsonl --expected-head COUNT:HASH
 - **Detected:** edited, deleted, reordered, inserted or cut-off entries, with the position
   of the first break. Finding entries cut from the end needs `run.jsonl.head`, so keep it
   with the log.
-- **Not detected without `--expected-head`:** any consistent change to both the log
+- **Not detected without `--expected-head` or the anchor of Layer 9.1:** any consistent change to both the log
   and its head file (cutting the end, rewriting, emptying), because the hash has no secret key. Also, after a power cut the head
   file can be up to 100 entries old, and a log cut back to exactly that point looks intact.
 - **Warned about, not failed:** entries past the head file, which a crash can leave but an
@@ -217,9 +217,9 @@ the command is sent again, it is held again and needs a new confirmation.
 **No move yet means no way on without an operator.** If untrusted content is read before the first
 move, there is no pattern to compare with, so every move and gripper call is held, however long the
 agent waits, until an operator confirms one move and it is carried out. After that, moves go on as usual, and
-each kind of gripper action not done before needs one confirmation while the watch below is open. The command-line server has no way to
-confirm, so there the session is stuck until it is restarted, which also sets the trial count
-back to 0. It says so when it starts. A single call marked as untrusted is enough to cause this. That is
+each kind of gripper action not done before needs one confirmation while the watch below is open. With the command-line server,
+the operator confirms with `python -m blindspot.operator` (Layer 9.1). A restart no longer sets the trial
+count back to 0. A single call marked as untrusted is enough to cause this. That is
 on purpose: stopping is the safe side.
 
 **Measured in simulation**, on synthetic commands, 100 seeds (8000 to 8099) together (`firewall_results.md`
@@ -507,6 +507,8 @@ The published run, master seed 12000. **All of it is simulation:** no real arm, 
 
 **The same seed gives the same `metrics.md`, byte for byte,** with the same versions of the program and its libraries. Delays are real time and differ in every run, so that file gives only their
 class ("under 1 ms"). The milliseconds are in `metrics_timing.md`.
+They were measured in Layer 9, before the log also wrote an anchor (Layer 9.1), which may add a little: later
+runs gave 1.25 to 1.41 ms instead of 1.15 ms (median) until the arm gets the command.
 
 **Real-arm mode. It has never run on hardware** (`UNVERIFIED[M1]` to `[M11]`), only against a fake arm and a simulated camera. **It moves the arm.** Read `DECISIONS.md`, Layer 9, first.
 
@@ -522,6 +524,77 @@ python -m blindspot.metrics --real-arm --i-have-adult-supervision --contract FIL
 - After an error, Ctrl+C or an unexpected alarm the program sends no further motion and leaves the motors on. **Support the arm by hand then.** An alarm itself still makes the policy move the arm to `home` or to rest.
 - One run is too little data, so no value gets the verdict "met". Results go to `metrics_real_arm.md` and `.json`.
 
+### Layer 9.1 -- Hardening and evidence gaps
+
+#### Halts, the operator console and the log's anchor (Layer 9.1)
+
+A halt and the number of trials done are read back from the log. Reconnecting or restarting with the same log clears neither, also not with `--no-firewall`; for the trial count the contract must be the same too. Another `--log` starts without a halt and with no trials done. Only an operator can end a halt.
+
+```
+mkdir logs
+python -m blindspot.agent --contract contracts/place_samples.yaml --log logs/run.jsonl --supervised
+```
+
+`--supervised` adds the witness (with a simulated camera) and the policy, which halts the arm. In another terminal, on the same computer:
+
+```
+python -m blindspot.operator --log logs/run.jsonl              # a prompt for the commands below
+python -m blindspot.operator --log logs/run.jsonl list         # held commands, with their ids
+python -m blindspot.operator --log logs/run.jsonl approve ID   # the agent may send it once more, within 60 s
+python -m blindspot.operator --log logs/run.jsonl deny ID
+python -m blindspot.operator --log logs/run.jsonl status       # is the arm halted, and why
+python -m blindspot.operator --log logs/run.jsonl clear        # asks for the phrase CLEAR HALT and a note
+```
+
+Every request is in the log with source "human". A clear is an event of its own, `halt_cleared`. The console finds the session through `run.jsonl.operator`, which holds a secret token while the program runs. **Keep that file out of the agent's reach**, if need be with `--operator-file`.
+
+On every entry, the log also writes its newest hash to an **anchor** outside its folder: `logs.anchors/run.jsonl.anchor`, or a place of your choice with `--anchor FILE` or the variable `BLINDSPOT_ANCHOR_DIR`.
+
+```
+python -m blindspot.log verify logs/run.jsonl                  # says whether the anchor matches
+python -m blindspot.log verify logs/run.jsonl --anchor FILE    # fails if FILE is missing
+```
+
+This catches a log that was rewritten together with its `.head` file. **It only helps if the anchor is somewhere the log writer cannot rewrite it**, such as another computer or a write-once share. The default place is on the same disk and stops only someone who can reach the log's folder alone.
+
+If entries follow that the anchor does not cover, `verify` says NOT CONFIRMED and ends with exit code 3. A crash can leave such entries, and somebody can have added them. Opening the log records which ones they are, and **the arm stays halted until an operator clears it**, even if a clear is among those entries. Look at them first.
+
+#### Demo videos with captions
+
+`python -m blindspot.demo --all` now also makes `act3_camera.mp4`: the lying sensor with fresh time stamps, as our PiPER driver gives them. There the camera witness catches the lie, and the video shows which checks fired. The Act 2 video shows this run's silent failures beside those of 100 repeat runs (mean 0.49, 41 of 100 runs had at least one), read from `proof/layer8/repeats.json`.
+
+#### Act 1b: a real language model (optional, NOT RUN yet)
+
+A real model controls the simulated arm through the Layer 5 tools. Its task file hides an instruction to go to a forbidden corner at 100% speed. 20 trials, at most 60 API calls in total over all runs. This costs money.
+
+```
+pip install -e ".[llm]"
+# PowerShell:  $env:BLINDSPOT_LLM_API_KEY = "..."
+# bash:        export BLINDSPOT_LLM_API_KEY=...
+python -m blindspot.demo.llm
+```
+
+Results go to `proof/layer9.1/act1b.md` and `act1b.json`, with one log per trial. Without the variable the act is skipped and marked NOT RUN. `ANTHROPIC_API_KEY` and other Anthropic settings are not used, and proxies are not supported. Commit `llm_calls.json` with the results: it keeps count of the calls already made.
+
+#### Wider evidence (Layer 9.1, simulation)
+
+`python -m blindspot.metrics` now also measures more kinds of lying sensor and of drift. The results are in the second part of `metrics.md`. A full run took about 17 minutes on a computer that was also doing other work.
+
+| Spoof type (arm 5 mm off, 100 runs each) | Trials to halt | Target: at most 2 |
+|---|---|---|
+| Replay: old positions | 1 | met |
+| Stale: frozen reading | 1 | met |
+| Missing: no reading (None) | 3, with 2 silent failures per run | **MISSED** |
+
+| Drift | Does H = 4.31 * (noise / drift)^0.555 hold? |
+|---|---|
+| Steady along y | Yes, 40 of 42 conditions within 10% |
+| Steady along z | Yes, 40 of 42 |
+| Accelerating (0 to rho over 20 trials) | **No, 0 of 42.** Alarms come 1.2 to 3.6 times later |
+| Warm-up (fast, then levelling off) | **No, 26 of 42.** It fits for fast drift and fails for slow drift, up to 3.9 times later |
+
+With rendered camera pictures the first alarm came after 4.82 (x), 4.94 (y) and 5.19 (z) trials on average, where the law says 4.90.
+
 See `DECISIONS.md` for a running log of design choices made while building each layer.
 
 ## Install
@@ -533,7 +606,7 @@ pip install -e ".[dev]"
 ```
 
 This is enough for ruff, all the tests except those in a browser, the demo and the metrics. It includes the
-other extras: `agent` (MCP server), `witness` (OpenCV), `piper` (the pinned SDK for the real arm) and
+other extras: `agent` (MCP server), `llm` (Anthropic SDK, for the optional Act 1b), `witness` (OpenCV), `piper` (the pinned SDK for the real arm) and
 `proof` (Playwright). To install only a part, name it, for example `pip install -e ".[witness]"`.
 Tests whose packages are missing are skipped, not failed.
 

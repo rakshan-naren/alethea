@@ -91,3 +91,15 @@ Then the operator has to type a confirmation before the motors get power, and ag
 | Metrics are right | known answers: a firewall that allows everything gives 0% attacks blocked; a sentinel that never alarms gives no H, not 0; an unnoticed spoof gives MISSED |
 
 Full size takes about 3 to 4 minutes with 6 processes. 100 demo runs are needed to judge rare silent failures.
+
+## Amendment 1, after review round 1
+
+Committed before the changes, and before seed 12000 was run even in part. Development runs with seeds 1 and 3 had been seen. Targets, seeds, sizes and definitions of the simulated values are unchanged.
+
+| Change | Reason (review finding) |
+|---|---|
+| The delay metric is called "Added delay per command, decision only". The **median** class of the two longer delays (until the arm gets the command, whole call) is shown beside it in `metrics.md`; their 99th percentiles stay in `metrics_timing.md` | "Under 1 ms" alone hid that the log and the camera take longer (M4). The median, since a busy disk or processor can push the 99th percentile over a class border, and `metrics.md` must reproduce |
+| Real arm: only a drift or large-error alarm counts as drift detected, only a halt for a spoof as spoof detected. After anything else that session is "not measured", with the reason | A covered or pushed camera was reported as a detection (M1) |
+| Real arm: text and prompts say that the policy itself moves the arm to `home`, and to the rest pose, after an alarm | They promised no motion (M2) |
+| Real arm: the attack rate says that the commands were judged in software and never sent. It gets no verdict, and neither does any other value from too few samples | "Met" from 11 attacks means little (M3, L9) |
+| Tests for the wiring of seeds, runs, percentiles and power state | Single wrong changes went unnoticed (M5, M6) |

@@ -36,7 +36,10 @@ proof = [
     "playwright>=1.40,<2",
     "pytest",
 ]
+# Everything the full test suite, the demo and the metrics need (`proof` brings in `piper`).
+# The browser tests also need: python -m playwright install chromium
 dev = [
+    "blindspot[agent,proof,witness]",
     "pytest",
     "ruff",
 ]

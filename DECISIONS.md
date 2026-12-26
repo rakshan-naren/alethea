@@ -1491,3 +1491,12 @@ The whole real-arm mode has only run with a fake SDK and a simulated camera.
 - UNVERIFIED[M11]: that an arm with an added offset is off by that offset, and by no more besides than the alarm's own limit for one error.
 - Seen in development: with a simulated camera of 960 x 540 pixels the measured height was up to 1.8 mm off, depending on the place, and the calibration refused to go on, as it should. With 1920 x 1080
   it was at most about 0.15 mm off. So a camera with a low resolution will probably be refused.
+
+## Final audit (v0.1)
+
+- **Defect:** in a fresh clone, the documented `pip install -e ".[dev]"` left out OpenCV, `mcp`, `piper_sdk` and Playwright. The demo and the metrics stopped with an `ImportError` (exit code 2), and
+  pytest passed while it skipped the tests that need those packages. The original folder had them from earlier installs, so it did not show there.
+- **The `dev` extra now includes the `agent`, `proof` and `witness` extras** (`proof` already includes `piper`), because one documented command must be enough for the full test suite, the demo and the metrics.
+  It names the extras instead of repeating their packages, so each version limit stays in one place. The other extras and the base dependencies are unchanged.
+- **Chromium stays a separate step** (`python -m playwright install chromium`), because pip cannot install it. The browser tests are skipped without it, and the README says so.
+- **A test now checks what the `dev` extra contains,** because tests whose packages are missing are skipped, so nothing else would notice. Suggested by the reviewer of this fix.

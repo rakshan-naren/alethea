@@ -532,10 +532,16 @@ From the repository root:
 pip install -e ".[dev]"
 ```
 
-The agent interface needs `pip install -e ".[dev,agent]"`; its server tests are skipped without it.
+This is enough for ruff, all the tests except those in a browser, the demo and the metrics. It includes the
+other extras: `agent` (MCP server), `witness` (OpenCV), `piper` (the pinned SDK for the real arm) and
+`proof` (Playwright). To install only a part, name it, for example `pip install -e ".[witness]"`.
+Tests whose packages are missing are skipped, not failed.
 
-To use the real arm, also install the pinned SDK: `pip install -e ".[dev,piper]"`. The
-simulation does not need it, and tests that need it are skipped without it.
+The browser tests of the dashboard also need Chromium, and are skipped without it:
+
+```sh
+python -m playwright install chromium
+```
 
 If `pip` is not on your `PATH`, use `python -m pip install -e ".[dev]"` instead.
 

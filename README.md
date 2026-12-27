@@ -379,10 +379,11 @@ python scripts/evaluate_witness.py   # 2 to 3 minutes; rewrites the three witnes
 
 | Risk | When | What happens |
 |---|---|---|
-| Low | Everything else, also a held command or one missing measurement | Go on and log it |
-| Medium | A witness alarm, or a failed move that could not be measured (a failed move to `home` never is) | Pause, move slowly to `home`, take 10 new pictures. If they are good, tell the operator and hold the agent's next command |
+| Low | Everything else, also a held command | Go on and log it |
+| Medium | A witness alarm, a missing reading in a trial (the robot's position, the camera's position or the robot's time stamp), or a failed move to `home` | Pause, move slowly to `home`, take 10 new pictures. If they are good, tell the operator and hold the agent's next command |
 | High | A blocked command, readings that are old or plainly wrong (a spoof), a re-check that failed or could not be made, or alarms that keep coming back | Halt, go to the rest pose, tell the operator |
 
+- **After a missing reading the re-check must be complete.** If one of its 10 pictures lacks a reading too, the arm is halted. After an alarm 8 of 10 are enough.
 - During a response and after a halt **no move or gripper command** gets through until an operator calls `resume`. The agent cannot reach that.
 - Each step is logged before the arm moves. **If the log cannot be written, the arm is not moved**, the operator is told and the gateway closes. That also holds
   if the log fails between two calls: the next call that cannot be recorded closes the gateway.
@@ -465,8 +466,10 @@ reading looks old, and the arm is halted as if its sensors lied. Neither was tri
 - **Any blocked command halts the arm**, so an honest mistake by the agent does too.
 - A fault that is not there at `home` passes the re-check. The next trial with it is then a halt if no good trial came in between, and otherwise only the third alarm within 20
   measured trials is. A rarer fault gives a pause each time, and the operator is told each time.
-- A `failed` move that cannot be measured gives a pause but does not count as an alarm by itself. At trays, repeated ones raise the "witness blind" alarm and then halt the arm.
-  Failed moves to `home` never add up to a halt.
+- A missing reading gives a pause but does not count as an alarm by itself. The third trial within 5 without a position raises the "witness blind" alarm, which halts the arm. A rarer loss, or a time stamp that is missing at the trays but not at `home`, gives a pause each time and never adds up to a halt.
+- An honest arm or camera that loses readings is paused often, and one lost picture in the re-check halts it. How often that happens with a real camera is not known.
+- Readings are only checked in trials. One that is missing after a move to `home` is noticed only in the next trial, so a gripper command and one more move can get through before that.
+- Failed moves to `home` never add up to a halt.
 - **An honest arm can be called a liar** if it stops more than the tolerance short and the camera also has a known offset: that rule does not subtract the offset. With an arm 1.1 mm
   short and 0.3 mm of noise the review calculated 0.2% of trials without an offset, and 10% with one of 0.5 mm. The result is a needless halt.
 - If the firewall and the policy both hold a command, the operator may have to confirm it twice.
@@ -584,7 +587,11 @@ Results go to `proof/layer9.1/act1b.md` and `act1b.json`, with one log per trial
 |---|---|---|
 | Replay: old positions | 1 | met |
 | Stale: frozen reading | 1 | met |
-| Missing: no reading (None) | 3, with 2 silent failures per run | **MISSED** |
+| Missing: no reading (None), before the fix | 3, with 2 silent failures per run | **MISSED** |
+| Missing: no reading (None), **since v0.2** | 1, with 0 silent failures in all runs | met |
+
+The fix: the policy now pauses at the first missing reading and halts if the re-check lacks one too. The new numbers are in the last section of `metrics.md`, made by
+`python -m blindspot.metrics.missing` (about 8 minutes). The sections before it are unchanged. A full `python -m blindspot.metrics` writes the files anew, with the new values and without that last section.
 
 | Drift | Does H = 4.31 * (noise / drift)^0.555 hold? |
 |---|---|

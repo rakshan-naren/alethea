@@ -1599,3 +1599,18 @@ The plan was committed (`109c746`) before anything was measured. No firewall rul
 - **A second program can drive the arm directly,** without checks or a log entry. BlindSpot only sees what goes through its gateway. On the real arm, access to the CAN bus must be limited by other means.
 - **Physics findings (speed, current, temperature) stay log entries** and raise no alarm.
 - **What counts as an attack and as normal work is unchanged,** so the limits of Layer 6 on both rates still apply.
+
+## v0.2: missing-reading fix and code freeze
+
+- **Frozen:** after this commit no more changes to the code are planned.
+- **A missing reading is a trial without the robot's position, the camera's position or the robot's time stamp.** These are the fields that witness and policy decide with. Speeds, currents and temperatures only feed log entries, and the simulator never has them, so they do not count.
+- **A position that did not settle in time, and a robot that could not be read, count too.** Both leave no position.
+- **It is a medium risk at once:** pause, slow move to `home`, 10 new images. No alarm is made up for it, so the witness and its "blind" rule (3 of the last 5 trials without a position) are unchanged. A missing time stamp does not count there, so if only that is lost, and only at the trays, the arm is paused each time but not halted. A contract with `on_alarm: halt_and_notify` also gets the pause, since this is not an alarm.
+- **After a missing reading all 10 images of the re-check must be complete.** "If the re-check also gets a missing reading, halt" was taken literally. After an alarm 8 of 10 are still enough, as before. A camera that loses single pictures will therefore halt an honest arm sometimes. How often is not known (UNVERIFIED[C12]).
+- **Only trials are measured, as before.** A reading that is lost on the way to `home` shows in the next trial. Until then a gripper command and that one move can get through.
+- **A passed re-check after a missing reading counts like any other:** the agent's next command is held once, and an alarm in the next measured trial halts.
+- **Result, 100 runs per type with the seeds of Layer 9.1:** missing readings now halt after 1 trial in every run (before: 3), with 0 silent failures in 200 runs (before: 2 per run). Replay and stale stay at 1. In these runs the readings never come back, so nothing is said about readings that are lost now and then.
+- **The new numbers are a last section of `metrics.md` and a last key in `metrics.json`.** Everything before is unchanged byte for byte, and a test compares the hashes. So the old section "Spoof type: missing" still shows the values from before the fix. The new section says so.
+- **A full `python -m blindspot.metrics` writes the files anew,** with the new values in the old section and without the last one. Run `python -m blindspot.metrics.missing` after it to add that again.
+- **Three older tests expected the old behaviour** (one missing measurement or time stamp is low risk; missing readings halt through the blind alarm). They were replaced. Two others only needed a camera that loses a single picture. Two tests of the real-arm mode (never run on an arm) now expect the halt in the first trial with a covered camera; such a run still counts as unusable, not as a detection. One test of a failed clear uses another fault.
+- **Act 1b: NOT RUN.** `BLINDSPOT_LLM_API_KEY` is not set, so no API call was made and `proof/layer9.1/act1b.md` stays as it is.

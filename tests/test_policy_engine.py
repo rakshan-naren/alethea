@@ -87,17 +87,21 @@ class Camera:
 
 
 class Tracker:
-    """Sees the true position plus `off(position)`, or nothing."""
+    """Sees the true position plus `off(position)`, or nothing if `blind`.
+
+    `lost` is asked before each picture, with its number from 1 on, whether it shows nothing.
+    """
 
     lens = SIM_LENS
     bump = None
 
     def __init__(self, arm):
         self._arm, self.blind, self.off, self.looks = arm, False, lambda place: 0.0, 0
+        self.lost = lambda look: False
 
     def measure(self, image):
         self.looks += 1
-        if self.blind:
+        if self.blind or self.lost(self.looks):
             return Measurement(None, "covered")
         x, y, z = self._arm.arm.get_true_position_mm()
         return Measurement((x + self.off((x, y, z)), y, z))
@@ -228,12 +232,121 @@ def test_holds_and_bad_calls_are_low_risk(rig):
     assert r.move("tray_A2").status == "sent"
 
 
-def test_a_single_missing_measurement_is_low_risk_and_said(rig):
+# -- a missing reading ------------------------------------------------------------------------
+
+
+def lose(r, monkeypatch, what, when):
+    """Lose one of the readings that a trial depends on, each time `when()` is true."""
+    robot, real = r.witness._witness._robot, r.arm.read_state
+    if what == "camera":
+        r.tracker.lost = lambda look: when()
+        return
+    none = {
+        "position": {"tool_xyz_mm": (None,) * 3, "tool_xyz_valid": (False,) * 3},
+        "one axis": {"tool_xyz_mm": (1.0, None, 1.0), "tool_xyz_valid": (True, False, True)},
+        "time": {"timestamp": None},
+    }.get(what)
+
+    def read():
+        if when():
+            if what == "no answer":
+                raise RuntimeError("bus down")
+            return replace(real(), **none)
+        return real()
+
+    monkeypatch.setattr(robot, "read_state", read)
+
+
+READINGS = ["camera", "position", "one axis", "time", "no answer"]
+
+
+@pytest.mark.parametrize("what", READINGS)
+def test_a_missing_reading_pauses_at_once_and_goes_on_if_the_recheck_has_all(
+    rig, monkeypatch, what
+):
     r = rig()
-    r.tracker.blind = True
+    lose(r, monkeypatch, what, lambda: not any(e[1] == "home" for e in r.events if e[0] == "arm"))
+    assert r.move("tray_A1").status == "sent"
+    assert r.arm_events() == [("tray_A1", 10.0, "agent"), ("home", 10.0, "policy")]
+    assert [entry["policy"] for entry in r.policy_log()] == ["pause", "recheck", "notified"]
+    assert {entry["risk"] for entry in r.policy_log()[:2]} == {"medium"}
+    words = "no time stamp" if what == "time" else "no measurement"
+    assert words in r.policy_log()[0]["reasons"][0]
+    assert r.witness.alarms == () and r.policy.halted is None
+    assert [n.halted for n in r.told] == [False]
+    assert r.move("tray_A2").status == "held"  # before the next move of the agent
+    r.call("read_state")
+    assert r.move("tray_A2").status == "sent" and len(r.told) == 1
+
+
+@pytest.mark.parametrize("what", READINGS)
+def test_a_reading_that_is_missing_again_in_the_recheck_halts(rig, monkeypatch, what):
+    r = rig()
+    lose(r, monkeypatch, what, lambda: True)
+    assert r.move("tray_A1").status == "sent"
+    assert r.arm_events()[1:] == [("home", 10.0, "policy"), ("rest",)]
+    assert "the re-check failed" in r.policy.halted
+    assert [n.halted for n in r.told] == [True]
+    assert_nothing_gets_through(r)
+
+
+@pytest.mark.parametrize("look", [2, 7, 11])
+def test_one_missing_image_in_the_recheck_is_enough_after_a_missing_reading(rig, look):
+    r = rig()
+    r.tracker.lost = lambda n: n in (1, look)  # the trial's own picture is number 1
     r.move("tray_A1")
-    assert r.policy.halted is None
-    assert "no measurement: covered" in r.policy_log()[-1]["notes"][0]
+    assert "only 9 of 10 images gave a measurement, 10 are needed" in r.policy.halted
+
+
+def test_after_an_alarm_the_recheck_may_still_lack_two_images(rig):
+    r = rig()
+    r.tracker.off = off_at("tray_A1", 5.0)
+    r.tracker.lost = lambda n: n in (3, 4)
+    r.move("tray_A1")
+    assert r.policy.halted is None and r.policy_log()[1]["measured"] == 8
+
+
+def test_a_missing_reading_in_the_trial_does_not_hide_a_block_or_a_spoof(rig, monkeypatch):
+    r = rig()
+    r.move("tray_A1")
+    old = r.arm.read_state().timestamp - 1.0
+    robot, real = r.witness._witness._robot, r.arm.read_state
+    monkeypatch.setattr(robot, "read_state", lambda: replace(real(), timestamp=old))
+    r.tracker.blind = True
+    r.move("tray_A2")
+    assert "spoof" in r.policy.halted and "no measurement" in r.policy.halted
+    assert ("home", 10.0, "policy") not in r.arm_events()
+
+
+def test_a_time_that_is_missing_only_at_trays_pauses_every_time(rig, monkeypatch):
+    """The witness counts trials without a position only, so this never adds up to a halt."""
+    r = rig()
+    lose(r, monkeypatch, "time", lambda: r.arm_events()[-1][0] != "home")
+    for trial in range(1, 7):
+        assert r.move("tray_A1").status == "sent"
+        assert len(r.told) == trial and r.policy.halted is None
+        plan_again(r)
+
+
+def test_a_contract_that_halts_on_alarms_still_pauses_for_a_missing_reading(rig):
+    r = rig(contract=replace(CONTRACT, on_alarm="halt_and_notify"))
+    r.tracker.lost = lambda look: look == 1
+    r.move("tray_A1")
+    assert r.policy.halted is None and r.policy_log()[1]["passed"]
+
+
+def test_readings_that_keep_going_missing_end_in_a_halt(rig):
+    """Each re-check passes, but the witness counts three trials without a measurement."""
+    r = rig()
+    r.tracker.lost = lambda n: n % 11 == 1  # the trial's picture, and never the re-check's
+    for trial in range(1, 4):
+        answer = r.move("tray_A1")
+        if answer.status == "held":
+            r.call("read_state")
+            answer = r.move("tray_A1")
+        assert answer.status == "sent"
+        assert bool(r.policy.halted) is (trial == 3)
+    assert "witness blind" in r.policy.halted
 
 
 # -- high: a blocked command ------------------------------------------------------------------
@@ -441,12 +554,16 @@ def test_trials_without_a_measurement_do_not_make_old_alarms_older(rig):
     r = rig()
     assert alarms_at(r, (1, 3)) is None
     plan_again(r)
+    r.tracker.off = lambda place: 0.0
     for trial in range(40):
-        r.tracker.off, r.tracker.blind = lambda place: 0.0, trial % 5 == 4
+        own = r.tracker.looks + 1
+        r.tracker.lost = lambda n, own=own, lost=trial % 5 == 4: lost and n == own
         assert r.move("tray_A1").status == "sent"
+        if trial % 5 == 4:
+            plan_again(r)
         if sum(1 for t in range(trial + 1) if t % 5 != 4) == 16:
             break
-    r.tracker.blind, r.tracker.off = False, off_at("tray_A1", 5.0)
+    r.tracker.off = off_at("tray_A1", 5.0)
     r.move("tray_A1")  # the 20th measured trial, and the 23rd of all
     assert "3 alarms" in r.policy.halted
 
@@ -477,13 +594,14 @@ def test_an_alarm_right_after_a_passed_recheck_halts(rig):
     r.tracker.off = off_at("tray_A1", 5.0)
     r.move("tray_A1")
     plan_again(r)
-    r.tracker.blind = True  # this trial says nothing, so the suspicion stays
+    own = r.tracker.looks + 1
+    r.tracker.lost = lambda n: n == own  # this trial says nothing, so the suspicion stays
     r.move("tray_A2")
-    r.tracker.blind = False
     assert r.policy.halted is None
+    plan_again(r)
     r.move("tray_A1")
     assert "after a passed re-check" in r.policy.halted
-    assert r.arm_events().count(("home", 10.0, "policy")) == 1
+    assert r.arm_events().count(("home", 10.0, "policy")) == 2  # not after the last trial
 
 
 def test_a_good_trial_ends_the_suspicion(rig):
@@ -575,14 +693,6 @@ def test_an_alarm_acknowledged_at_the_wrong_moment_is_not_lost(rig, monkeypatch)
     r.move("tray_A1")
     assert [entry["policy"] for entry in r.policy_log()] == ["pause", "recheck", "notified"]
     assert "large error" in r.told[0].reason
-
-
-def test_a_reading_without_a_time_is_noted(rig, monkeypatch):
-    r = rig()
-    robot, real = r.witness._witness._robot, r.arm.read_state
-    monkeypatch.setattr(robot, "read_state", lambda: replace(real(), timestamp=None))
-    r.move("tray_A1")
-    assert r.policy_log()[-1]["notes"] == ["the robot's reading has no time stamp"]
 
 
 # -- the re-check itself ----------------------------------------------------------------------

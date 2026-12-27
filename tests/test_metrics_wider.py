@@ -13,7 +13,7 @@ pytest.importorskip("cv2")
 
 from blindspot.demo.calibrate import load_demo_calibration  # noqa: E402
 from blindspot.demo.runs import SPOOF_TRIAL, demo_contract, run_act  # noqa: E402
-from blindspot.metrics import simulation, wider  # noqa: E402
+from blindspot.metrics import missing, simulation, wider  # noqa: E402
 from blindspot.metrics.common import MEASURED_LAW, law  # noqa: E402
 from blindspot.metrics.model import (  # noqa: E402
     MET,
@@ -66,8 +66,9 @@ def test_the_older_part_of_the_published_files_is_unchanged():
     assert hashlib.sha256(text[:size]).hexdigest() == digest
     assert text[size:].startswith(b"\n# Wider evidence (simulation), added in Layer 9.1\n")
     data = json.loads((ROOT / "metrics.json").read_text("utf-8"))
-    assert list(data)[-1] == "wider_evidence"
-    del data["wider_evidence"], data["differs_between_runs"]  # the second one has the delays
+    assert list(data)[-2:] == ["wider_evidence", missing.KEY]
+    del data[missing.KEY], data["wider_evidence"]
+    del data["differs_between_runs"]  # the delays
     found = hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
     assert found == OLD_JSON
 
@@ -294,12 +295,14 @@ def test_what_the_robot_reports_in_each_type(tmp_path, monkeypatch, mode, fresh)
         assert first.tool_xyz_mm != tuple(places["tray_A5"])
 
 
-def test_missing_readings_halt_the_arm_through_the_blind_alarm(tmp_path):
+@pytest.mark.parametrize("fresh", [True, False])
+def test_missing_readings_halt_the_arm_in_the_first_trial(tmp_path, fresh):
     path = tmp_path / "run.jsonl"
-    run = run_act(3, True, SEED, path, load_demo_calibration(), True, spoof_mode="missing")
-    assert run.halt_trial is not None and run.halt_trial >= SPOOF_TRIAL
-    kinds = [kind for trial in run.trials for kind in trial.alarms]
-    assert kinds == ["witness blind"]
+    run = run_act(3, True, SEED, path, load_demo_calibration(), fresh, spoof_mode="missing")
+    assert run.halt_trial == SPOOF_TRIAL and run.silent_failures == 0
+    assert [kind for trial in run.trials for kind in trial.alarms] == []  # by the policy alone
+    steps = [entry["policy"] for entry in run.trials[SPOOF_TRIAL - 1].policy]
+    assert steps == ["pause", "recheck", "halt", "rest", "notified"]
 
 
 @pytest.mark.parametrize("axis", [0, 1, 2])

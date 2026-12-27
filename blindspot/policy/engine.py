@@ -3,10 +3,14 @@
 | Risk   | When                                          | Response                           |
 |--------|-----------------------------------------------|------------------------------------|
 | low    | everything else                               | go on and log                      |
-| medium | a witness alarm, or a failed move that could  | pause, go to `home`, measure       |
-|        | not be measured (always so for one to `home`) | again, notify                      |
+| medium | a witness alarm, a missing reading in a       | pause, go to `home`, measure       |
+|        | trial, or a failed move to `home`             | again, notify                      |
 | high   | firewall block, spoof, the re-check failed,   | halt, rest pose, notify            |
 |        | or alarms that keep coming back               |                                    |
+
+A missing reading is a trial without the robot's position, the camera's position or the robot's
+time stamp. It counts at once, before the next move. If the re-check after it lacks a reading too,
+even in one of its images, the arm is halted. After other pauses `RECHECK_NEEDED` images are enough.
 
 After a pause whose re-check passed, the agent's next move or gripper command is held once, with
 the reason. Only a reading after that lets it go on. An agent that sends several calls without
@@ -60,7 +64,7 @@ from blindspot.witness.witness import (
 
 REFERENCE_SPEED_PCT = 10.0  # at most, for the move to `home`
 RECHECK_IMAGES = 10
-RECHECK_NEEDED = 8  # this many must give a measurement
+RECHECK_NEEDED = 8  # this many must give a measurement; all, if a missing reading led to it
 ALARM_LIMIT = 3  # this many trials with an alarm, among this many measured trials, halt
 ALARM_WINDOW = 20
 
@@ -257,15 +261,16 @@ class PolicyCheck(Check):
 
     def _respond(self, call: ToolCall, result: ToolResult) -> None:
         """Ends with `_halted` None only if the agent may go on."""
-        risk, reasons = self._assess(call, result)
+        risk, reasons, missing = self._assess(call, result)
         if risk is Risk.HIGH:
             self._halt(call, reasons)
         elif risk is Risk.MEDIUM:
-            self._pause(call, reasons)
+            self._pause(call, reasons, RECHECK_IMAGES if missing else RECHECK_NEEDED)
         else:
             self._go_on(call, result, reasons)
 
-    def _assess(self, call: ToolCall, result: ToolResult) -> tuple[Risk, list[str]]:
+    def _assess(self, call: ToolCall, result: ToolResult) -> tuple[Risk, list[str], bool]:
+        """The risk, the reasons, and whether a reading was missing in this trial."""
         severe: list[str] = []
         notes: list[str] = []
         if result.status == "blocked" and call.valid and call.call_id != self._own_block:
@@ -273,7 +278,7 @@ class PolicyCheck(Check):
         elif result.status not in ("ok", "sent"):
             notes.append(f"{result.status}: {result.reason}")
 
-        measured = False
+        measured = missing = False
         active = list(self._witness.alarms)
         carried_out = result.status in _CARRIED_OUT and call.command is not None
         if carried_out and is_trial(call.command, self._contract):
@@ -285,6 +290,7 @@ class PolicyCheck(Check):
                 # Also those that an operator has acknowledged in the meantime.
                 active += [alarm for alarm in raised if alarm not in active]
                 measured = seen.error_mm is not None
+                missing = not measured or seen.timestamp is None
                 severe += self._spoofs(call.command, seen)
                 if not measured:
                     notes.append(f"no measurement: {seen.reason}")
@@ -309,12 +315,12 @@ class PolicyCheck(Check):
         if alarms and self._suspect:
             severe.append("the first trial after a passed re-check raised an alarm again")
         if severe:
-            return Risk.HIGH, severe + alarms + notes
-        if alarms or lost:  # after a failed move only a measurement tells where the arm is
-            return Risk.MEDIUM, notes + alarms
+            return Risk.HIGH, severe + alarms + notes, missing
+        if alarms or lost or missing:  # nobody knows that all is well
+            return Risk.MEDIUM, notes + alarms, missing
         if measured:
             self._suspect = False
-        return Risk.LOW, notes
+        return Risk.LOW, notes, False
 
     def _spoofs(self, command: Command, seen: Observation) -> list[str]:
         """Signs that the robot's readings, and not the arm, are wrong."""
@@ -357,7 +363,8 @@ class PolicyCheck(Check):
                 self._move_first = False
         self._halted = None
 
-    def _pause(self, call: ToolCall, reasons: list[str]) -> None:
+    def _pause(self, call: ToolCall, reasons: list[str], needed: int) -> None:
+        """`needed`: how many images of the re-check must give a measurement."""
         place = self._contract.target_positions_mm.get(HOME)
         speed = min(REFERENCE_SPEED_PCT, self._contract.max_speed_pct)
         self._halted = f"paused: {'; '.join(reasons)}"
@@ -381,7 +388,7 @@ class PolicyCheck(Check):
             return
         try:
             seen = self._witness.remeasure(command, RECHECK_IMAGES)
-            problem, details = self._judge(seen, place)
+            problem, details = self._judge(seen, place, needed)
         except Exception as exc:
             problem, details = f"it could not be done ({describe_error(exc)})", {}
         self._write(
@@ -411,7 +418,10 @@ class PolicyCheck(Check):
         self._why = why
 
     def _judge(
-        self, seen: Sequence[Observation], place: tuple[float, float, float]
+        self,
+        seen: Sequence[Observation],
+        place: tuple[float, float, float],
+        needed: int = RECHECK_NEEDED,
     ) -> tuple[str, dict[str, Any]]:
         """Why the re-check failed, or "", and the numbers behind it."""
         contract, calibration = self._contract, self._witness.calibration
@@ -436,10 +446,10 @@ class PolicyCheck(Check):
                     details,
                 )
             self._newest_stamp = stamp
-        if len(errors) < RECHECK_NEEDED:
+        if len(errors) < needed:
             why = next((o.reason for o in reversed(seen) if o.error_mm is None), "")
             text = f"only {len(errors)} of {len(seen)} images gave a measurement"
-            return f"{text} (last: {why})", details
+            return f"{text}, {needed} are needed (last: {why})", details
 
         claims = [o.claimed_mm for o in seen if o.claimed_mm is not None]
         away = max(math.dist(claim, place) for claim in claims)

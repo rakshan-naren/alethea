@@ -1106,7 +1106,7 @@ def test_a_covered_camera_is_not_a_detected_drift(tmp_path, only):
     assert run(desk.job(), desk.outside) == 1
     ended_early(desk, len(desk.arm.motions()))
     why = not_measured(desk, "blind_interval", "silent_failures")
-    assert "other than drift, trial 3: " in why and "witness blind" in why
+    assert "other than drift, trial 1: no measurement" in why
     assert desk.metrics()["silent_failures"]["companions"][0]["shown"] == "not measured"
     # Halted, and not moved again: the last motion is the rest pose.
     assert [call[0] for call in desk.arm.motions()[-2:]] == REST_MOVE
@@ -1167,7 +1167,8 @@ def test_a_camera_that_fails_as_the_spoof_begins_has_not_missed_it(tmp_path, onl
     desk.on_ask["spoof"] = lambda: from_move(desk, real_arm.SPOOF_TRIAL + 1, cover)
     assert run(desk.job(), desk.outside) == 1
     ended_early(desk, len(desk.arm.motions()))
-    assert "no measurement by the camera" in not_measured(desk, "spoof_detection_trials")
+    why = not_measured(desk, "spoof_detection_trials")
+    assert "not for a spoof: no measurement: the camera gave no frame" in why
 
 
 def test_the_calibrated_mean_is_taken_off_before_an_error_is_compared():

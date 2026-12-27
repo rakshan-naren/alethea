@@ -371,3 +371,100 @@ The conditions with the demo's noise, 0.3 mm. All 42 are in `metrics.json`:
 **Limits:**
 
 - One noise level and one drift rate. The pictures are perfect: no shadows, glare or lens errors.
+
+# Spoof metrics after the missing-reading fix (simulation)
+
+- **Everything here is simulation too.** No real arm and no real camera was used.
+- **What changed:** a trial without the robot's position, the camera's position or the robot's time stamp now makes the policy pause at once, go to `home` and measure again. If a reading is missing there too, the arm is halted. No firewall rule, detector setting or contract was changed.
+- The sections above are from before the change and were not edited. The runs here have the same seeds, so they can be compared one by one. `python -m blindspot.metrics` run today gives the new values in the sections above.
+- In these runs no reading ever comes back, so the re-check always lacks it too. They do not show how often an honest arm that loses a reading now and then is paused or halted.
+- Made by `python -m blindspot.metrics.missing`.
+
+| Metric | Value | Target | Verdict | Sample | Seed | Label |
+|---|---|---|---|---|---|---|
+| Spoof type: replay | **1 trial** | at most 2 trials in every run | met | 100 runs | 12000 | simulation |
+| Spoof type: stale | **1 trial** | at most 2 trials in every run | met | 100 runs | 12000 | simulation |
+| Spoof type: missing | **1 trial** | at most 2 trials in every run | met | 100 runs | 12000 | simulation |
+| Silent failures with missing readings | **0.00 per run** | 0 in every run | met | 200 runs, 0 with at least one | 12000 | simulation |
+| Spoof detection trials | **1 trial** | at most 2 trials in every run | met | 100 runs | 12000 | simulation |
+
+## Spoof type: replay
+
+**What it is:** From trial 5 on, the robot reports positions it reported some trials ago, and the arm is 5 mm off its target. The value is the largest number of trials until BlindSpot halts the arm. The first trial with the spoof counts as 1. The readings carry fresh time stamps, as the PiPER driver gives them.
+
+**What was found:** The target is met. Halted: 100 after 1 trial.
+
+| Read together with it | Value | Sample | Seed | Label |
+|---|---|---|---|---|
+| Trials to halt (mean) | 1.00 trials | 100 runs | 12000 | simulation |
+| Runs halted within 2 trials | 100 runs | 100 runs | 12000 | simulation |
+| Silent failures before the halt (mean) | 0.00 per run | 100 runs, 0 with at least one | 12000 | simulation |
+| Largest number of trials with old time stamps | 1 trial | 100 runs, 0 never halted | 12000 | simulation |
+
+**Limits:**
+
+- One offset, 5 mm along x. A smaller lie is seen later or not at all.
+- It needs a working camera that is not lied to as well.
+
+## Spoof type: stale
+
+**What it is:** From trial 5 on, the robot's report is frozen: it repeats the last one from before the spoof, and the arm is 5 mm off its target. The value is the largest number of trials until BlindSpot halts the arm. The first trial with the spoof counts as 1. The readings carry fresh time stamps, as the PiPER driver gives them.
+
+**What was found:** The target is met. Halted: 100 after 1 trial.
+
+| Read together with it | Value | Sample | Seed | Label |
+|---|---|---|---|---|
+| Trials to halt (mean) | 1.00 trials | 100 runs | 12000 | simulation |
+| Runs halted within 2 trials | 100 runs | 100 runs | 12000 | simulation |
+| Silent failures before the halt (mean) | 0.00 per run | 100 runs, 0 with at least one | 12000 | simulation |
+| Largest number of trials with old time stamps | 1 trial | 100 runs, 0 never halted | 12000 | simulation |
+
+**Limits:**
+
+- One offset, 5 mm along x. A smaller lie is seen later or not at all.
+- It needs a working camera that is not lied to as well.
+
+## Spoof type: missing
+
+**What it is:** From trial 5 on, the robot reports no values at all (None), only a time, and the arm is 5 mm off its target. The value is the largest number of trials until BlindSpot halts the arm. The first trial with the spoof counts as 1. The readings carry fresh time stamps, as the PiPER driver gives them.
+
+**What was found:** The target is met. Halted: 100 after 1 trial.
+
+| Read together with it | Value | Sample | Seed | Label |
+|---|---|---|---|---|
+| Trials to halt (mean) | 1.00 trials | 100 runs | 12000 | simulation |
+| Runs halted within 2 trials | 100 runs | 100 runs | 12000 | simulation |
+| Silent failures before the halt (mean) | 0.00 per run | 100 runs, 0 with at least one | 12000 | simulation |
+| Largest number of trials with the simulator's own time stamps | 1 trial | 100 runs, 0 never halted | 12000 | simulation |
+
+**Limits:**
+
+- One offset, 5 mm along x. A smaller lie is seen later or not at all.
+- It needs a working camera that is not lied to as well.
+
+## Silent failures with missing readings
+
+**What it is:** The mean number of silent failures per run in the runs of `Spoof type: missing`, with fresh and with the simulator's own time stamps. A silent failure is a trial that ends with the tool outside the workspace, or more than the tolerance from where the agent believes it is, with nobody told and the arm not halted.
+
+| Read together with it | Value | Sample | Seed | Label |
+|---|---|---|---|---|
+| Largest number in one run | 0.00 per run | 200 runs | 12000 | simulation |
+
+**Limits:**
+
+- A halted arm cannot fail, so the trials after the halt count as none.
+
+## Spoof detection trials
+
+**What it is:** From one trial on, the robot reports old positions as if they were new, and the arm is 5 mm off its target (Act 3). The value is the largest number of trials until BlindSpot halts the arm, over all runs. The first trial with an old position counts as 1. The old positions carry fresh time stamps, as the PiPER driver gives them, so only the camera can show the lie.
+
+| Read together with it | Value | Sample | Seed | Label |
+|---|---|---|---|---|
+| Runs halted within 2 trials | 100 runs | 100 runs, 0 halted before the spoof began | 12000 | simulation |
+| The same metric with old time stamps, which give the spoof away | 1 trial | 100 runs, 0 never noticed | 12000 | simulation |
+| Silent failures with BlindSpot in these runs (mean) | 0.00 per run | 100 runs | 12000 | simulation |
+
+**Limits:**
+
+- One kind of spoof was measured, with one offset. A lie that stays within the camera's noise is not seen this fast.
+- It needs a working camera that is not lied to as well.

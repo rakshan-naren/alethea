@@ -231,11 +231,9 @@ def test_any_entry_behind_the_anchor_halts(start):
 
 def test_a_failed_clear_is_not_in_the_log_either(start):
     r = start()
-    r.tracker.blind = True
-    while not r.policy.halted:
-        r.move()
-        r.call("read_state")
-    assert r.witness.alarms
+    r.tracker.off = lambda place: 5.0
+    r.move()
+    assert r.policy.halted and r.witness.alarms  # so a clear writes two entries
     kept = r.gateway.halted
     r.fail_log_when = fail_second_write()
     with pytest.raises(LogWriteError):

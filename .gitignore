@@ -6,3 +6,9 @@ __pycache__/
 .venv/
 demo_output/
 *.operator
+venv/
+env/
+.env
+.env.*
+*.anchor
+*.anchors/
